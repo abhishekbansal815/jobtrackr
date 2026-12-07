@@ -3,7 +3,10 @@
 Track every job application in one place: company, role, status, source, links and notes, with a dashboard
 that shows how many applications are waiting, how many reached interviews, and your response rate.
 
-**Live app:** LIVE_WEB_URL · **API:** LIVE_API_URL/health
+**Live app:** https://jobtrackr-web.onrender.com · **API health:** https://jobtrackr-api-4gzx.onrender.com/health
+
+**Demo login:** `demo@jobtrackr.app` / `jobtrackr-demo` — already has a few applications in it, so you can
+see the dashboard without signing up.
 
 > The API runs on Render's free tier, which sleeps after 15 minutes without traffic. The first request after
 > that can take up to a minute while it wakes up.
@@ -14,13 +17,13 @@ that shows how many applications are waiting, how many reached interviews, and y
 
 | Layer | Tech | Hosted on |
 |---|---|---|
-| Frontend | React 19, TypeScript, Vite, React Router | Vercel |
+| Frontend | React 19, TypeScript, Vite, React Router | Render (static site) |
 | API | Node.js 22, Express 5, TypeScript, Zod, JWT, bcrypt | Render (free web service) |
 | Database | PostgreSQL with versioned SQL migrations | Render Postgres (free) |
 | Quality | Vitest + Supertest against in-memory Postgres (pg-mem), GitHub Actions CI | GitHub |
 
 ```
-Browser (Vercel) ──HTTPS/JSON──▶ Express API (Render) ──SQL──▶ PostgreSQL (Render)
+Browser (static site) ──HTTPS/JSON──▶ Express API (Render) ──SQL──▶ PostgreSQL (Render)
         Authorization: Bearer <JWT>
 ```
 
@@ -75,7 +78,13 @@ npm run dev                   # http://localhost:5173, proxies /api to the local
 
 1. **Render:** New → Blueprint → pick this repo. `render.yaml` creates the API and the Postgres database and
    generates `JWT_SECRET`. Set `CORS_ORIGIN` to the frontend URL.
-2. **Vercel:** import the repo, set the root directory to `frontend`, add `VITE_API_URL` = the Render API URL.
+2. **Frontend:** New → Static Site → same repo. Root directory `frontend`, build `npm install && npm run build`,
+   publish directory `dist`, environment variable `VITE_API_URL` = the API URL. Add a rewrite rule
+   `/*` → `/index.html` (action: Rewrite) so client-side routes survive a page refresh.
+3. Set the API's `CORS_ORIGIN` to the frontend URL.
+
+The frontend is a plain static bundle, so it deploys unchanged to Vercel or Netlify if you prefer: same root
+directory, same build command, and `vercel.json` already carries the SPA rewrite.
 
 ## Roadmap
 
@@ -86,6 +95,8 @@ npm run dev                   # http://localhost:5173, proxies /api to the local
 - [ ] Job-description match: paste a JD and get the skills it asks for, using a free LLM API
 - [ ] Charts: applications per week and a status funnel
 - [ ] Integration tests against a real Postgres in CI
+- [ ] One-click "Try the demo" button on the login screen
+- [ ] Nightly reset of the demo account back to its seed data
 
 ## License
 
