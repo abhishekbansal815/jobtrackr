@@ -1,0 +1,53 @@
+:root {
+  --bg: #f6f7fb; --card: #fff; --text: #1d2433; --muted: #667085; --border: #e4e7ec;
+  --primary: #2563eb; --primary-dark: #1d4ed8; --danger: #d92d20; --radius: 10px;
+  font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color: var(--text); background: var(--bg);
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+a { color: var(--primary); }
+h1, h2 { margin: 0 0 .5rem; }
+.page { max-width: 1100px; margin: 0 auto; padding: 1.5rem 1rem 3rem; display: grid; gap: 1rem; }
+.card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 1.25rem; }
+.brand { color: var(--primary); font-size: 1.4rem; letter-spacing: -.02em; }
+.muted { color: var(--muted); } .small { font-size: .85rem; } .center { text-align: center; } .nowrap { white-space: nowrap; }
+.row { display: flex; gap: .5rem; align-items: center; } .between { justify-content: space-between; } .end { justify-content: flex-end; } .wrap { flex-wrap: wrap; }
+.stack { display: grid; gap: .8rem; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: .8rem; }
+label { display: grid; gap: .3rem; font-size: .85rem; font-weight: 600; color: #344054; }
+input, select, textarea { font: inherit; font-weight: 400; padding: .55rem .65rem; border: 1px solid var(--border); border-radius: 8px; background: #fff; color: var(--text); }
+input:focus, select:focus, textarea:focus { outline: 2px solid #bfd3fe; border-color: var(--primary); }
+input[aria-invalid="true"] { border-color: var(--danger); }
+button { font: inherit; padding: .5rem .9rem; border-radius: 8px; border: 1px solid var(--border); background: #fff; cursor: pointer; }
+button:hover { background: #f2f4f7; }
+button.primary { background: var(--primary); border-color: var(--primary); color: #fff; font-weight: 600; }
+button.primary:hover { background: var(--primary-dark); }
+button:disabled { opacity: .6; cursor: default; }
+button.link { border: none; background: none; color: var(--primary); padding: .25rem .4rem; }
+button.link.danger { color: var(--danger); }
+.error { color: var(--danger); margin: 0; }
+.topbar { display: flex; justify-content: space-between; align-items: center; }
+.auth { min-height: 100vh; display: grid; place-items: center; padding: 1rem; }
+.auth-card { width: min(400px, 100%); display: grid; gap: .75rem; }
+.stats { display: grid; grid-template-columns: repeat(5, 1fr); gap: .75rem; }
+.stat { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: .9rem 1rem; display: grid; }
+.stat-n { font-size: 1.6rem; font-weight: 700; }
+.tabs { display: flex; gap: .25rem; flex-wrap: wrap; margin-bottom: .75rem; }
+.tab { border: none; background: none; color: var(--muted); padding: .4rem .7rem; }
+.tab.active { background: #eef4ff; color: var(--primary); font-weight: 600; }
+.count { margin-left: .35rem; font-size: .75rem; background: #f2f4f7; border-radius: 99px; padding: 0 .4rem; }
+.table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: .65rem .5rem; border-bottom: 1px solid var(--border); vertical-align: top; }
+th { font-size: .78rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+.badge { display: inline-block; font-size: .75rem; font-weight: 600; padding: .15rem .55rem; border-radius: 99px; margin-right: .4rem; }
+.badge-wishlist { background: #f2f4f7; color: #475467; } .badge-applied { background: #eef4ff; color: #3538cd; }
+.badge-screening { background: #fef6ee; color: #b93815; } .badge-interview { background: #fffaeb; color: #b54708; }
+.badge-offer { background: #ecfdf3; color: #067647; } .badge-rejected { background: #fef3f2; color: #b42318; }
+.badge-ghosted { background: #f4f3ff; color: #5925dc; }
+.status-select { padding: .15rem .3rem; font-size: .78rem; }
+.empty { text-align: center; padding: 2rem 1rem; }
+.modal-backdrop { position: fixed; inset: 0; background: rgba(16, 24, 40, .45); display: grid; place-items: center; padding: 1rem; z-index: 10; }
+.modal { width: min(640px, 100%); max-height: 92vh; overflow: auto; }
+@media (max-width: 720px) { .stats { grid-template-columns: repeat(2, 1fr); } .grid2 { grid-template-columns: 1fr; } }
