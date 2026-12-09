@@ -19,6 +19,10 @@ export interface Application {
 export type ApplicationInput = Partial<Omit<Application, "id" | "created_at" | "updated_at">>;
 export interface Stats { total: number; byStatus: Record<Status, number>; responseRate: number }
 
+/** One page of results, plus enough to render a pager. */
+export interface Paged<T> { items: T[]; total: number; page: number; limit: number; pages: number }
+export interface ListParams { status?: Status; q?: string; page?: number; limit?: number }
+
 const BASE = (import.meta.env.VITE_API_URL ?? "").replace(/\/$/, "");
 const TOKEN_KEY = "jobtrackr.token";
 
@@ -57,8 +61,15 @@ export const api = {
   login: (email: string, password: string) =>
     request<{ token: string; user: User }>("/api/auth/login", { method: "POST", body: JSON.stringify({ email, password }) }),
   me: () => request<{ user: User }>("/api/auth/me"),
-  list: (status?: Status) =>
-    request<{ items: Application[] }>(`/api/applications${status ? `?status=${status}` : ""}`),
+  list: (params: ListParams = {}) => {
+    const qs = new URLSearchParams();
+    if (params.status) qs.set("status", params.status);
+    if (params.q) qs.set("q", params.q);
+    if (params.page && params.page > 1) qs.set("page", String(params.page));
+    if (params.limit) qs.set("limit", String(params.limit));
+    const query = qs.toString();
+    return request<Paged<Application>>(`/api/applications${query ? `?${query}` : ""}`);
+  },
   stats: () => request<Stats>("/api/applications/stats"),
   create: (a: ApplicationInput) => request<Application>("/api/applications", { method: "POST", body: JSON.stringify(a) }),
   update: (id: number, a: ApplicationInput) =>

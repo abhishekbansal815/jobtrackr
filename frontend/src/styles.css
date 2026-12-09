@@ -51,3 +51,13 @@ th { font-size: .78rem; text-transform: uppercase; letter-spacing: .04em; color:
 .modal-backdrop { position: fixed; inset: 0; background: rgba(16, 24, 40, .45); display: grid; place-items: center; padding: 1rem; z-index: 10; }
 .modal { width: min(640px, 100%); max-height: 92vh; overflow: auto; }
 @media (max-width: 720px) { .stats { grid-template-columns: repeat(2, 1fr); } .grid2 { grid-template-columns: 1fr; } }
+
+/* Search and pagination */
+.search-row { flex: 1; min-width: 16rem; }
+.search { min-width: 14rem; }
+.pager { margin-top: .9rem; padding-top: .75rem; border-top: 1px solid var(--border); }
+.pager button { padding: .35rem .7rem; }
+@media (max-width: 720px) {
+  .search { min-width: 0; flex: 1; }
+  .pager { flex-direction: column; align-items: flex-start; gap: .6rem; }
+}

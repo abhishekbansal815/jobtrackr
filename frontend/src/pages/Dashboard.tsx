@@ -6,19 +6,38 @@ import StatusBadge, { STATUS_LABEL } from "../components/StatusBadge";
 
 type Editing = { mode: "new" } | { mode: "edit"; app: Application } | null;
 
+const PAGE_SIZE = 10;
+
 export default function Dashboard() {
   const { user, logout } = useAuth();
   const [items, setItems] = useState<Application[]>([]);
   const [stats, setStats] = useState<Stats | null>(null);
   const [filter, setFilter] = useState<Status | "all">("all");
+  const [search, setSearch] = useState("");     // what the user is typing
+  const [query, setQuery] = useState("");       // what we actually send, debounced
+  const [page, setPage] = useState(1);
+  const [pageInfo, setPageInfo] = useState({ total: 0, pages: 1 });
   const [editing, setEditing] = useState<Editing>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
+  // Wait for a pause in typing before searching, so one query runs instead of one per keystroke.
+  useEffect(() => {
+    const t = setTimeout(() => setQuery(search.trim()), 300);
+    return () => clearTimeout(t);
+  }, [search]);
+
+  // A narrower filter can leave you past the last page, so start again at the first.
+  useEffect(() => { setPage(1); }, [filter, query]);
+
   const load = useCallback(async () => {
     try {
-      const [list, s] = await Promise.all([api.list(filter === "all" ? undefined : filter), api.stats()]);
+      const [list, s] = await Promise.all([
+        api.list({ status: filter === "all" ? undefined : filter, q: query || undefined, page, limit: PAGE_SIZE }),
+        api.stats(),
+      ]);
       setItems(list.items);
+      setPageInfo({ total: list.total, pages: list.pages });
       setStats(s);
       setError(null);
     } catch (e) {
@@ -26,7 +45,7 @@ export default function Dashboard() {
     } finally {
       setLoading(false);
     }
-  }, [filter]);
+  }, [filter, query, page]);
 
   useEffect(() => { void load(); }, [load]);
 
@@ -45,7 +64,9 @@ export default function Dashboard() {
   async function remove(a: Application) {
     if (!window.confirm(`Delete ${a.role} at ${a.company}?`)) return;
     await api.remove(a.id);
-    await load();
+    // Removing the only row on a later page would leave it empty, so step back instead.
+    if (items.length === 1 && page > 1) setPage((p) => p - 1);
+    else await load();
   }
 
   return (
@@ -79,7 +100,11 @@ export default function Dashboard() {
               </button>
             ))}
           </div>
-          <button className="primary" onClick={() => setEditing({ mode: "new" })}>+ Add application</button>
+          <div className="row between search-row">
+            <input className="search" type="search" value={search} aria-label="Search company or role"
+              placeholder="Search company or role…" onChange={(e) => setSearch(e.target.value)} />
+            <button className="primary" onClick={() => setEditing({ mode: "new" })}>+ Add application</button>
+          </div>
         </div>
 
         {error && <p className="error" role="alert">{error}</p>}
@@ -87,8 +112,17 @@ export default function Dashboard() {
           <p className="muted center">Loading…</p>
         ) : items.length === 0 ? (
           <div className="empty">
-            <p><strong>No applications {filter === "all" ? "yet" : `with status "${STATUS_LABEL[filter]}"`}.</strong></p>
-            {filter === "all" && <p className="muted">Add the first job you applied to and track it from here.</p>}
+            {query ? (
+              <>
+                <p><strong>Nothing matches “{query}”.</strong></p>
+                <p className="muted">Try a shorter search, or clear it to see everything.</p>
+              </>
+            ) : (
+              <>
+                <p><strong>No applications {filter === "all" ? "yet" : `with status "${STATUS_LABEL[filter]}"`}.</strong></p>
+                {filter === "all" && <p className="muted">Add the first job you applied to and track it from here.</p>}
+              </>
+            )}
           </div>
         ) : (
           <div className="table-wrap">
@@ -121,6 +155,21 @@ export default function Dashboard() {
                 ))}
               </tbody>
             </table>
+          </div>
+        )}
+
+        {!loading && pageInfo.total > 0 && (
+          <div className="row between pager">
+            <span className="muted small">
+              Showing {(page - 1) * PAGE_SIZE + 1}–{Math.min(page * PAGE_SIZE, pageInfo.total)} of {pageInfo.total}
+            </span>
+            {pageInfo.pages > 1 && (
+              <div className="row">
+                <button disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>Previous</button>
+                <span className="muted small">Page {page} of {pageInfo.pages}</span>
+                <button disabled={page >= pageInfo.pages} onClick={() => setPage((p) => p + 1)}>Next</button>
+              </div>
+            )}
           </div>
         )}
       </section>

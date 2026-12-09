@@ -31,6 +31,7 @@ Browser (static site) ──HTTPS/JSON──▶ Express API (Render) ──SQL�
 
 - Sign up and log in; passwords hashed with bcrypt, sessions as signed JWTs (7 days).
 - Add, edit, delete applications; change status inline; filter by status with live counts.
+- Search company and role (case-insensitive, literal text), with paged results and a total count.
 - Summary: total, awaiting reply, interviews, offers and response rate
   (screening + interview + offer + rejected, divided by applications actually sent).
 - Every query is scoped to the logged-in user; a test proves one user can't read or edit another's data.
@@ -46,7 +47,7 @@ All `/api/applications` routes need `Authorization: Bearer <token>`.
 | POST | `/api/auth/register` | `{ name, email, password }` | `201 { token, user }` |
 | POST | `/api/auth/login` | `{ email, password }` | `{ token, user }` |
 | GET | `/api/auth/me` | | `{ user }` |
-| GET | `/api/applications` | `?status=applied` (optional) | `{ items: Application[] }` |
+| GET | `/api/applications` | `?status=` `?q=` `?page=` `?limit=` (all optional) | `{ items, total, page, limit, pages }` |
 | GET | `/api/applications/stats` | | `{ total, byStatus, responseRate }` |
 | GET | `/api/applications/:id` | | `Application` |
 | POST | `/api/applications` | `{ company, role, status?, source?, job_url?, location?, salary?, notes?, applied_on? }` | `201 Application` |
@@ -88,7 +89,7 @@ directory, same build command, and `vercel.json` already carries the SPA rewrite
 
 ## Roadmap
 
-- [ ] Search by company or role, and pagination
+- [x] Search by company or role, and pagination
 - [ ] Status history: a timeline of every status change per application
 - [ ] Follow-up reminders: next action date and a "due this week" panel
 - [ ] CSV export and import
