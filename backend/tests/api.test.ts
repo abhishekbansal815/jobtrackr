@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import request from "supertest";
-import { newDb } from "pg-mem";
+import { DataType, newDb } from "pg-mem";
 import { createApp } from "../src/app.js";
 import { runMigrations } from "../src/migrate.js";
 import type { Db } from "../src/db.js";
@@ -9,6 +9,14 @@ let app: ReturnType<typeof createApp>;
 
 beforeEach(async () => {
   const mem = newDb();
+  // pg-mem has no STRPOS; Postgres does. Same semantics: 1-based index, 0 when absent.
+  mem.public.registerFunction({
+    name: "strpos",
+    args: [DataType.text, DataType.text],
+    returns: DataType.integer,
+    implementation: (haystack: string | null, needle: string | null) =>
+      haystack == null || needle == null ? null : haystack.indexOf(needle) + 1,
+  });
   const { Pool } = mem.adapters.createPg();
   const db = new Pool() as unknown as Db;
   await runMigrations(db);
@@ -73,6 +81,60 @@ describe("applications", () => {
     expect((await request(app).get(`/api/applications/${created.body.id}`).set(b)).status).toBe(404);
     expect((await request(app).patch(`/api/applications/${created.body.id}`).set(b).send({ status: "offer" })).status).toBe(404);
     expect((await request(app).get("/api/applications").set(b)).body.items).toHaveLength(0);
+  });
+
+  it("searches company and role, case-insensitively", async () => {
+    const auth = await signup();
+    for (const [company, role] of [["Acme", "Backend Engineer"], ["Globex", "Data Analyst"], ["Initech", "BACKEND Lead"]]) {
+      await request(app).post("/api/applications").set(auth).send({ company, role });
+    }
+    const byRole = await request(app).get("/api/applications?q=backend").set(auth);
+    expect(byRole.body.items.map((a: { company: string }) => a.company).sort()).toEqual(["Acme", "Initech"]);
+    expect(byRole.body.total).toBe(2);
+
+    const byCompany = await request(app).get("/api/applications?q=GLOB").set(auth);
+    expect(byCompany.body.items.map((a: { company: string }) => a.company)).toEqual(["Globex"]);
+
+    expect((await request(app).get("/api/applications?q=nothing-matches").set(auth)).body.items).toHaveLength(0);
+  });
+
+  it("treats LIKE wildcards in the search term as literal text", async () => {
+    const auth = await signup();
+    await request(app).post("/api/applications").set(auth).send({ company: "Acme", role: "SDE" });
+    await request(app).post("/api/applications").set(auth).send({ company: "100% Remote Co", role: "SDE" });
+    const res = await request(app).get("/api/applications?q=100%25").set(auth);
+    expect(res.body.items.map((a: { company: string }) => a.company)).toEqual(["100% Remote Co"]);
+  });
+
+  it("pages results and reports the total", async () => {
+    const auth = await signup();
+    for (let i = 1; i <= 5; i++) {
+      await request(app).post("/api/applications").set(auth)
+        .send({ company: `C${i}`, role: "SDE", applied_on: `2026-12-0${i}` });
+    }
+    const first = await request(app).get("/api/applications?limit=2").set(auth);
+    expect(first.body).toMatchObject({ total: 5, page: 1, limit: 2, pages: 3 });
+    expect(first.body.items.map((a: { company: string }) => a.company)).toEqual(["C5", "C4"]); // newest first
+
+    const last = await request(app).get("/api/applications?limit=2&page=3").set(auth);
+    expect(last.body.items.map((a: { company: string }) => a.company)).toEqual(["C1"]);
+    expect((await request(app).get("/api/applications?limit=2&page=9").set(auth)).body.items).toHaveLength(0);
+  });
+
+  it("combines a status filter with search and paging", async () => {
+    const auth = await signup();
+    await request(app).post("/api/applications").set(auth).send({ company: "Acme", role: "Backend", status: "interview" });
+    await request(app).post("/api/applications").set(auth).send({ company: "Acme", role: "Frontend", status: "applied" });
+    const res = await request(app).get("/api/applications?status=interview&q=acme").set(auth);
+    expect(res.body.total).toBe(1);
+    expect(res.body.items[0].role).toBe("Backend");
+  });
+
+  it("rejects nonsense paging values", async () => {
+    const auth = await signup();
+    expect((await request(app).get("/api/applications?page=0").set(auth)).status).toBe(400);
+    expect((await request(app).get("/api/applications?limit=abc").set(auth)).status).toBe(400);
+    expect((await request(app).get("/api/applications?limit=5000").set(auth)).status).toBe(400);
   });
 
   it("computes stats and the response rate", async () => {

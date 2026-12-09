@@ -8,6 +8,30 @@ const COLUMNS = ["company", "role", "status", "source", "job_url", "location", "
 const SELECT = `SELECT id, company, role, status, source, job_url, location, salary, notes,
   applied_on, created_at, updated_at FROM applications`;
 
+const PAGE_DEFAULT = 20;
+const PAGE_MAX = 100;
+const QUERY_MAX = 100;
+
+/** Reads a positive integer query parameter, rejecting anything that isn't one. */
+function intQuery(raw: unknown, name: string, fallback: number, min: number, max: number): number {
+  if (raw === undefined) return fallback;
+  if (typeof raw !== "string") throw new HttpError(400, `${name} must be a single number`);
+  const n = Number(raw);
+  if (!Number.isInteger(n) || n < min || n > max) {
+    throw new HttpError(400, `${name} must be a whole number between ${min} and ${max}`);
+  }
+  return n;
+}
+
+/**
+ * Search uses STRPOS rather than LIKE on purpose: LIKE would treat % and _ in
+ * the user's search term as wildcards, so searching for "100%" would match
+ * everything. STRPOS compares literal text, so no escaping is needed.
+ */
+function searchClause(index: number): string {
+  return `(STRPOS(LOWER(company), $${index}) > 0 OR STRPOS(LOWER(role), $${index}) > 0)`;
+}
+
 /** DATE columns come back as JS Dates from some drivers; the API always returns "YYYY-MM-DD". */
 function toDto(row: Record<string, unknown>) {
   const d = row.applied_on;
@@ -23,13 +47,35 @@ export function applicationsRouter(db: Db): Router {
   r.use(requireAuth);
 
   r.get("/", async (req, res) => {
-    const status = typeof req.query.status === "string" ? req.query.status : undefined;
+    const status = typeof req.query.status === "string" && req.query.status ? req.query.status : undefined;
     if (status && !(STATUSES as readonly string[]).includes(status)) throw new HttpError(400, "Unknown status");
+
+    const term = (typeof req.query.q === "string" ? req.query.q : "").trim().slice(0, QUERY_MAX);
+    const page = intQuery(req.query.page, "page", 1, 1, 100_000);
+    const limit = intQuery(req.query.limit, "limit", PAGE_DEFAULT, 1, PAGE_MAX);
+
+    const where = ["user_id = $1"];
     const params: unknown[] = [req.user!.id];
-    let sql = `${SELECT} WHERE user_id = $1`;
-    if (status) { params.push(status); sql += " AND status = $2"; }
-    sql += " ORDER BY COALESCE(applied_on, created_at::date) DESC, id DESC";
-    res.json({ items: (await db.query(sql, params)).rows.map(toDto) });
+    if (status) {
+      params.push(status);
+      where.push(`status = $${params.length}`);
+    }
+    if (term) {
+      params.push(term.toLowerCase());
+      where.push(searchClause(params.length));
+    }
+    const filter = ` WHERE ${where.join(" AND ")}`;
+
+    const counted = await db.query<{ count: string }>(`SELECT COUNT(*) AS count FROM applications${filter}`, params);
+    const total = Number(counted.rows[0].count);
+    const pages = Math.max(1, Math.ceil(total / limit));
+
+    const { rows } = await db.query(
+      `${SELECT}${filter} ORDER BY COALESCE(applied_on, created_at::date) DESC, id DESC
+       LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
+      [...params, limit, (page - 1) * limit],
+    );
+    res.json({ items: rows.map(toDto), total, page, limit, pages });
   });
 
   r.get("/stats", async (req, res) => {
