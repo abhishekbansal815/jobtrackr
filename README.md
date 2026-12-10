@@ -32,6 +32,7 @@ Browser (static site) ──HTTPS/JSON──▶ Express API (Render) ──SQL�
 - Sign up and log in; passwords hashed with bcrypt, sessions as signed JWTs (7 days).
 - Add, edit, delete applications; change status inline; filter by status with live counts.
 - Search company and role (case-insensitive, literal text), with paged results and a total count.
+- A status timeline per application: every change is recorded, with how long it sat at each stage.
 - Summary: total, awaiting reply, interviews, offers and response rate
   (screening + interview + offer + rejected, divided by applications actually sent).
 - Every query is scoped to the logged-in user; a test proves one user can't read or edit another's data.
@@ -49,6 +50,7 @@ All `/api/applications` routes need `Authorization: Bearer <token>`.
 | GET | `/api/auth/me` | | `{ user }` |
 | GET | `/api/applications` | `?status=` `?q=` `?page=` `?limit=` (all optional) | `{ items, total, page, limit, pages }` |
 | GET | `/api/applications/stats` | | `{ total, byStatus, responseRate }` |
+| GET | `/api/applications/:id/history` | | `{ items: StatusChange[] }` |
 | GET | `/api/applications/:id` | | `Application` |
 | POST | `/api/applications` | `{ company, role, status?, source?, job_url?, location?, salary?, notes?, applied_on? }` | `201 Application` |
 | PATCH | `/api/applications/:id` | any of the fields above | `Application` |
@@ -90,12 +92,13 @@ directory, same build command, and `vercel.json` already carries the SPA rewrite
 ## Roadmap
 
 - [x] Search by company or role, and pagination
-- [ ] Status history: a timeline of every status change per application
+- [x] Status history: a timeline of every status change per application
 - [ ] Follow-up reminders: next action date and a "due this week" panel
 - [ ] CSV export and import
 - [ ] Job-description match: paste a JD and get the skills it asks for, using a free LLM API
 - [ ] Charts: applications per week and a status funnel
 - [ ] Integration tests against a real Postgres in CI
+- [ ] Wrap multi-statement writes (application + timeline entry) in a transaction
 - [ ] One-click "Try the demo" button on the login screen
 - [ ] Nightly reset of the demo account back to its seed data
 

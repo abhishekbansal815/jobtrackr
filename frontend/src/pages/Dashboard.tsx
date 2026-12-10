@@ -3,6 +3,7 @@ import { api, STATUSES, type Application, type ApplicationInput, type Stats, typ
 import { useAuth } from "../auth";
 import ApplicationForm from "../components/ApplicationForm";
 import StatusBadge, { STATUS_LABEL } from "../components/StatusBadge";
+import StatusTimeline from "../components/StatusTimeline";
 
 type Editing = { mode: "new" } | { mode: "edit"; app: Application } | null;
 
@@ -18,6 +19,7 @@ export default function Dashboard() {
   const [page, setPage] = useState(1);
   const [pageInfo, setPageInfo] = useState({ total: 0, pages: 1 });
   const [editing, setEditing] = useState<Editing>(null);
+  const [historyFor, setHistoryFor] = useState<Application | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -148,6 +150,7 @@ export default function Dashboard() {
                     <td className="nowrap">{a.applied_on ?? "—"}</td>
                     <td>{a.source ?? "—"}</td>
                     <td className="nowrap">
+                      <button className="link" onClick={() => setHistoryFor(a)}>History</button>
                       <button className="link" onClick={() => setEditing({ mode: "edit", app: a })}>Edit</button>
                       <button className="link danger" onClick={() => remove(a)}>Delete</button>
                     </td>
@@ -175,13 +178,16 @@ export default function Dashboard() {
       </section>
 
       {editing && (
-        <div className="modal-backdrop" onClick={() => setEditing(null)}>
+        <div className="modal-backdrop" onClick={() => setEditing(null)} data-modal="edit">
           <div className="card modal" role="dialog" aria-modal="true" aria-label="Application" onClick={(e) => e.stopPropagation()}>
             <h2>{editing.mode === "edit" ? "Edit application" : "New application"}</h2>
             <ApplicationForm initial={editing.mode === "edit" ? editing.app : undefined} onSave={save} onCancel={() => setEditing(null)} />
           </div>
         </div>
       )}
+
+      {historyFor && <StatusTimeline app={historyFor} onClose={() => setHistoryFor(null)} />}
+
       <footer className="muted small center">JobTrackr · <a href="https://github.com/abhishekbansal815/jobtrackr">source on GitHub</a></footer>
     </div>
   );

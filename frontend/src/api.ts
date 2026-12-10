@@ -19,6 +19,9 @@ export interface Application {
 export type ApplicationInput = Partial<Omit<Application, "id" | "created_at" | "updated_at">>;
 export interface Stats { total: number; byStatus: Record<Status, number>; responseRate: number }
 
+/** One step in an application's status timeline. `from_status` is null for the first entry. */
+export interface StatusChange { id: number; from_status: Status | null; to_status: Status; changed_at: string }
+
 /** One page of results, plus enough to render a pager. */
 export interface Paged<T> { items: T[]; total: number; page: number; limit: number; pages: number }
 export interface ListParams { status?: Status; q?: string; page?: number; limit?: number }
@@ -71,6 +74,7 @@ export const api = {
     return request<Paged<Application>>(`/api/applications${query ? `?${query}` : ""}`);
   },
   stats: () => request<Stats>("/api/applications/stats"),
+  history: (id: number) => request<{ items: StatusChange[] }>(`/api/applications/${id}/history`),
   create: (a: ApplicationInput) => request<Application>("/api/applications", { method: "POST", body: JSON.stringify(a) }),
   update: (id: number, a: ApplicationInput) =>
     request<Application>(`/api/applications/${id}`, { method: "PATCH", body: JSON.stringify(a) }),

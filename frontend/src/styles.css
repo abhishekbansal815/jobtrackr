@@ -61,3 +61,12 @@ th { font-size: .78rem; text-transform: uppercase; letter-spacing: .04em; color:
   .search { min-width: 0; flex: 1; }
   .pager { flex-direction: column; align-items: flex-start; gap: .6rem; }
 }
+
+/* Status timeline */
+.timeline { list-style: none; margin: 1rem 0 .25rem; padding: 0 0 0 1.25rem; border-left: 2px solid var(--border); }
+.timeline li { position: relative; padding: 0 0 1.1rem .5rem; }
+.timeline li:last-child { padding-bottom: 0; }
+.timeline-dot { position: absolute; left: -1.82rem; top: .45rem; width: .6rem; height: .6rem;
+  border-radius: 50%; background: var(--primary); box-shadow: 0 0 0 3px var(--card); }
+.timeline-body .row { gap: .4rem; flex-wrap: wrap; }
+.timeline-body p { margin: .3rem 0 0; }
