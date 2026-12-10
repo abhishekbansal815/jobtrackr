@@ -32,6 +32,31 @@ function searchClause(index: number): string {
   return `(STRPOS(LOWER(company), $${index}) > 0 OR STRPOS(LOWER(role), $${index}) > 0)`;
 }
 
+interface HistoryRow { id: number; from_status: string | null; to_status: string; changed_at: Date | string }
+
+/** Timestamps go out as ISO strings whatever the driver hands back. */
+function historyDto(row: HistoryRow) {
+  const at = row.changed_at;
+  return {
+    id: row.id,
+    from_status: row.from_status,
+    to_status: row.to_status,
+    changed_at: at instanceof Date ? at.toISOString() : new Date(at).toISOString(),
+  };
+}
+
+/**
+ * Appends one entry to an application's timeline. Written as a separate
+ * statement rather than inside a transaction with the application write; if it
+ * ever fails the application still saves, which is the safer way round.
+ */
+async function recordStatus(db: Db, applicationId: number, from: string | null, to: string): Promise<void> {
+  await db.query(
+    "INSERT INTO status_history (application_id, from_status, to_status) VALUES ($1, $2, $3)",
+    [applicationId, from, to],
+  );
+}
+
 /** DATE columns come back as JS Dates from some drivers; the API always returns "YYYY-MM-DD". */
 function toDto(row: Record<string, unknown>) {
   const d = row.applied_on;
@@ -103,20 +128,44 @@ export function applicationsRouter(db: Db): Router {
       [req.user!.id, ...COLUMNS.map((c) => a[c])],
     );
     const created = await db.query(`${SELECT} WHERE id = $1`, [rows[0].id]);
+    await recordStatus(db, rows[0].id, null, created.rows[0].status);
     res.status(201).json(toDto(created.rows[0]));
+  });
+
+  r.get("/:id/history", async (req, res) => {
+    const id = Number(req.params.id);
+    const owned = await db.query("SELECT 1 FROM applications WHERE id = $1 AND user_id = $2", [id, req.user!.id]);
+    if (!owned.rowCount) throw new HttpError(404, "Application not found");
+    const { rows } = await db.query<HistoryRow>(
+      `SELECT id, from_status, to_status, changed_at FROM status_history
+       WHERE application_id = $1 ORDER BY changed_at ASC, id ASC`,
+      [id],
+    );
+    res.json({ items: rows.map(historyDto) });
   });
 
   r.patch("/:id", async (req, res) => {
     const patch = applicationPatch.parse(req.body);
     const keys = COLUMNS.filter((c) => c in patch && (req.body as Record<string, unknown>)[c] !== undefined);
     if (!keys.length) throw new HttpError(400, "Nothing to update");
+    const id = Number(req.params.id);
+
+    // Read the status first: once the UPDATE lands, what it used to be is gone.
+    const before = await db.query<{ status: string }>(
+      "SELECT status FROM applications WHERE id = $1 AND user_id = $2", [id, req.user!.id]);
+    if (!before.rowCount) throw new HttpError(404, "Application not found");
+
     const sets = keys.map((k, i) => `${k} = $${i + 3}`).join(", ");
-    const { rowCount } = await db.query(
+    await db.query(
       `UPDATE applications SET ${sets}, updated_at = now() WHERE id = $1 AND user_id = $2`,
-      [Number(req.params.id), req.user!.id, ...keys.map((k) => patch[k])],
+      [id, req.user!.id, ...keys.map((k) => patch[k])],
     );
-    if (!rowCount) throw new HttpError(404, "Application not found");
-    res.json(toDto((await db.query(`${SELECT} WHERE id = $1`, [Number(req.params.id)])).rows[0]));
+
+    const after = (await db.query(`${SELECT} WHERE id = $1`, [id])).rows[0];
+    if (after.status !== before.rows[0].status) {
+      await recordStatus(db, id, before.rows[0].status, after.status);
+    }
+    res.json(toDto(after));
   });
 
   r.delete("/:id", async (req, res) => {

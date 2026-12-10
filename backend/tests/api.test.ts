@@ -137,6 +137,48 @@ describe("applications", () => {
     expect((await request(app).get("/api/applications?limit=5000").set(auth)).status).toBe(400);
   });
 
+  it("starts a timeline when an application is created", async () => {
+    const auth = await signup();
+    const created = await request(app).post("/api/applications").set(auth)
+      .send({ company: "Acme", role: "SDE", status: "wishlist" });
+    const { body } = await request(app).get(`/api/applications/${created.body.id}/history`).set(auth);
+    expect(body.items).toHaveLength(1);
+    expect(body.items[0]).toMatchObject({ from_status: null, to_status: "wishlist" });
+    expect(() => new Date(body.items[0].changed_at).toISOString()).not.toThrow();
+  });
+
+  it("appends an entry for every status change, oldest first", async () => {
+    const auth = await signup();
+    const { body: app1 } = await request(app).post("/api/applications").set(auth)
+      .send({ company: "Acme", role: "SDE" });
+    for (const status of ["screening", "interview", "offer"]) {
+      await request(app).patch(`/api/applications/${app1.id}`).set(auth).send({ status });
+    }
+    const { body } = await request(app).get(`/api/applications/${app1.id}/history`).set(auth);
+    expect(body.items.map((h: { to_status: string }) => h.to_status))
+      .toEqual(["applied", "screening", "interview", "offer"]);
+    expect(body.items[2]).toMatchObject({ from_status: "screening", to_status: "interview" });
+  });
+
+  it("does not add a timeline entry when other fields change", async () => {
+    const auth = await signup();
+    const { body: app1 } = await request(app).post("/api/applications").set(auth)
+      .send({ company: "Acme", role: "SDE" });
+    await request(app).patch(`/api/applications/${app1.id}`).set(auth).send({ notes: "Recruiter called" });
+    await request(app).patch(`/api/applications/${app1.id}`).set(auth).send({ status: "applied" }); // same value
+    const { body } = await request(app).get(`/api/applications/${app1.id}/history`).set(auth);
+    expect(body.items).toHaveLength(1);
+  });
+
+  it("keeps one user's timeline away from another", async () => {
+    const mine = await signup();
+    const theirs = await signup("someone-else@example.com");
+    const { body: app1 } = await request(app).post("/api/applications").set(mine)
+      .send({ company: "Acme", role: "SDE" });
+    expect((await request(app).get(`/api/applications/${app1.id}/history`).set(theirs)).status).toBe(404);
+    expect((await request(app).get("/api/applications/999999/history").set(mine)).status).toBe(404);
+  });
+
   it("computes stats and the response rate", async () => {
     const auth = await signup();
     for (const status of ["applied", "applied", "interview", "rejected", "wishlist"]) {
