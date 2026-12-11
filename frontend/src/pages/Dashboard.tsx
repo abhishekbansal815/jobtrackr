@@ -1,13 +1,21 @@
 import { useCallback, useEffect, useState } from "react";
-import { api, STATUSES, type Application, type ApplicationInput, type Stats, type Status } from "../api";
+import { api, STATUSES, type Application, type ApplicationInput, type FollowUps, type Stats, type Status } from "../api";
 import { useAuth } from "../auth";
 import ApplicationForm from "../components/ApplicationForm";
 import StatusBadge, { STATUS_LABEL } from "../components/StatusBadge";
 import StatusTimeline from "../components/StatusTimeline";
+import FollowUpPanel from "../components/FollowUpPanel";
+import { todayLocal } from "../dates";
 
 type Editing = { mode: "new" } | { mode: "edit"; app: Application } | null;
 
 const PAGE_SIZE = 10;
+const CLOSED: Status[] = ["rejected", "ghosted"];
+
+/** A follow-up date in the past, on an application still worth chasing. */
+function isOverdue(a: Application): boolean {
+  return !!a.next_action_on && a.next_action_on < todayLocal() && !CLOSED.includes(a.status);
+}
 
 export default function Dashboard() {
   const { user, logout } = useAuth();
@@ -20,6 +28,7 @@ export default function Dashboard() {
   const [pageInfo, setPageInfo] = useState({ total: 0, pages: 1 });
   const [editing, setEditing] = useState<Editing>(null);
   const [historyFor, setHistoryFor] = useState<Application | null>(null);
+  const [followUps, setFollowUps] = useState<FollowUps | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -34,13 +43,15 @@ export default function Dashboard() {
 
   const load = useCallback(async () => {
     try {
-      const [list, s] = await Promise.all([
+      const [list, s, due] = await Promise.all([
         api.list({ status: filter === "all" ? undefined : filter, q: query || undefined, page, limit: PAGE_SIZE }),
         api.stats(),
+        api.followUps(todayLocal()),
       ]);
       setItems(list.items);
       setPageInfo({ total: list.total, pages: list.pages });
       setStats(s);
+      setFollowUps(due);
       setError(null);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not load applications");
@@ -91,6 +102,8 @@ export default function Dashboard() {
         </section>
       )}
 
+      {followUps && <FollowUpPanel data={followUps} onOpen={(a) => setEditing({ mode: "edit", app: a })} />}
+
       <section className="card">
         <div className="row between wrap">
           <div className="tabs" role="tablist">
@@ -134,7 +147,7 @@ export default function Dashboard() {
               </thead>
               <tbody>
                 {items.map((a) => (
-                  <tr key={a.id}>
+                  <tr key={a.id} className={isOverdue(a) ? "row-overdue" : undefined}>
                     <td>
                       <strong>{a.company}</strong>
                       {a.location && <div className="muted small">{a.location}</div>}

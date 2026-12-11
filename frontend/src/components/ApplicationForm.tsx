@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { ApiError, STATUSES, type Application, type ApplicationInput } from "../api";
 import { STATUS_LABEL } from "./StatusBadge";
+import { todayLocal } from "../dates";
 
 interface Props {
   initial?: Application;
@@ -8,15 +9,9 @@ interface Props {
   onCancel: () => void;
 }
 
-// Local date (not UTC), so late-night entries in India don't get yesterday's date.
-const today = () => {
-  const d = new Date();
-  return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
-};
-
 export default function ApplicationForm({ initial, onSave, onCancel }: Props) {
   const [form, setForm] = useState<ApplicationInput>(
-    initial ?? { company: "", role: "", status: "applied", applied_on: today(), source: "", job_url: "", location: "", salary: "", notes: "" },
+    initial ?? { company: "", role: "", status: "applied", applied_on: todayLocal(), source: "", job_url: "", location: "", salary: "", notes: "", next_action: "", next_action_on: "" },
   );
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
@@ -59,6 +54,8 @@ export default function ApplicationForm({ initial, onSave, onCancel }: Props) {
         {field("location", "Location", { placeholder: "Remote, Bengaluru…" })}
         {field("salary", "Salary / CTC", { placeholder: "e.g. 8 LPA" })}
         {field("job_url", "Job link", { type: "url", placeholder: "https://…" })}
+        {field("next_action", "Next action", { placeholder: "Follow up with recruiter…" })}
+        {field("next_action_on", "Next action on", { type: "date" })}
       </div>
       <label>
         Notes

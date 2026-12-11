@@ -13,6 +13,8 @@ export interface Application {
   salary: string | null;
   notes: string | null;
   applied_on: string | null;
+  next_action: string | null;
+  next_action_on: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -25,6 +27,9 @@ export interface StatusChange { id: number; from_status: Status | null; to_statu
 /** One page of results, plus enough to render a pager. */
 export interface Paged<T> { items: T[]; total: number; page: number; limit: number; pages: number }
 export interface ListParams { status?: Status; q?: string; page?: number; limit?: number }
+
+/** Applications needing a nudge, split around the client's own idea of today. */
+export interface FollowUps { today: string; overdue: Application[]; dueSoon: Application[] }
 
 const BASE = (import.meta.env.VITE_API_URL ?? "").replace(/\/$/, "");
 const TOKEN_KEY = "jobtrackr.token";
@@ -75,6 +80,7 @@ export const api = {
   },
   stats: () => request<Stats>("/api/applications/stats"),
   history: (id: number) => request<{ items: StatusChange[] }>(`/api/applications/${id}/history`),
+  followUps: (today: string) => request<FollowUps>(`/api/applications/follow-ups?today=${today}`),
   create: (a: ApplicationInput) => request<Application>("/api/applications", { method: "POST", body: JSON.stringify(a) }),
   update: (id: number, a: ApplicationInput) =>
     request<Application>(`/api/applications/${id}`, { method: "PATCH", body: JSON.stringify(a) }),

@@ -70,3 +70,15 @@ th { font-size: .78rem; text-transform: uppercase; letter-spacing: .04em; color:
   border-radius: 50%; background: var(--primary); box-shadow: 0 0 0 3px var(--card); }
 .timeline-body .row { gap: .4rem; flex-wrap: wrap; }
 .timeline-body p { margin: .3rem 0 0; }
+
+/* Follow-ups */
+.follow-ups { margin-bottom: 1rem; border-left: 3px solid var(--primary); }
+.follow-ups h2 { font-size: 1.05rem; }
+.follow-ups h3 { font-size: .78rem; text-transform: uppercase; letter-spacing: .04em;
+  margin: .85rem 0 .35rem; font-weight: 600; }
+.follow-list { list-style: none; margin: 0; padding: 0; }
+.follow-list li { padding: .3rem 0; border-bottom: 1px solid var(--border); font-size: .92rem; }
+.follow-list li:last-child { border-bottom: 0; }
+.due-late { color: var(--danger); }
+.row-overdue { background: #fff7f6; }
+.row-overdue td:first-child { box-shadow: inset 3px 0 0 var(--danger); }
