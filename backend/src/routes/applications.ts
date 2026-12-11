@@ -2,11 +2,27 @@ import { Router } from "express";
 import type { Db } from "../db.js";
 import { requireAuth } from "../auth.js";
 import { HttpError } from "../http.js";
-import { STATUSES, applicationInput, applicationPatch } from "../schemas.js";
+import { STATUSES, applicationInput, applicationPatch, isoDate } from "../schemas.js";
 
-const COLUMNS = ["company", "role", "status", "source", "job_url", "location", "salary", "notes", "applied_on"] as const;
+const COLUMNS = ["company", "role", "status", "source", "job_url", "location", "salary", "notes", "applied_on",
+  "next_action", "next_action_on"] as const;
 const SELECT = `SELECT id, company, role, status, source, job_url, location, salary, notes,
-  applied_on, created_at, updated_at FROM applications`;
+  applied_on, next_action, next_action_on, created_at, updated_at FROM applications`;
+
+/** Statuses where chasing a reply no longer makes sense. */
+const CLOSED_STATUSES = ["rejected", "ghosted"] as const;
+
+/** A Date as "YYYY-MM-DD" in the running process's own timezone, not UTC. */
+function localDateString(d: Date): string {
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
+}
+
+/** Adds whole days to a "YYYY-MM-DD" string and returns the same format. */
+function addDays(isoDay: string, days: number): string {
+  const d = new Date(`${isoDay}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
 
 const PAGE_DEFAULT = 20;
 const PAGE_MAX = 100;
@@ -59,10 +75,12 @@ async function recordStatus(db: Db, applicationId: number, from: string | null, 
 
 /** DATE columns come back as JS Dates from some drivers; the API always returns "YYYY-MM-DD". */
 function toDto(row: Record<string, unknown>) {
-  const d = row.applied_on;
-  if (d instanceof Date) {
-    const local = new Date(d.getTime() - d.getTimezoneOffset() * 60_000);
-    row.applied_on = local.toISOString().slice(0, 10);
+  for (const key of ["applied_on", "next_action_on"]) {
+    const d = row[key];
+    if (d instanceof Date) {
+      const local = new Date(d.getTime() - d.getTimezoneOffset() * 60_000);
+      row[key] = local.toISOString().slice(0, 10);
+    }
   }
   return row;
 }
@@ -112,6 +130,33 @@ export function applicationsRouter(db: Db): Router {
     const responded = byStatus.screening + byStatus.interview + byStatus.offer + byStatus.rejected;
     const sent = total - byStatus.wishlist;
     res.json({ total, byStatus, responseRate: sent ? Math.round((responded / sent) * 100) : 0 });
+  });
+
+  /**
+   * What needs chasing. "Overdue" depends on which day it is where the user
+   * is, not where the server runs, so the client passes its own date; the
+   * server's date is only a fallback.
+   */
+  r.get("/follow-ups", async (req, res) => {
+    const today = req.query.today === undefined
+      ? localDateString(new Date())
+      : isoDate.parse(req.query.today);
+    const horizon = addDays(today, 7);
+
+    const { rows } = await db.query(
+      `${SELECT} WHERE user_id = $1
+         AND next_action_on IS NOT NULL
+         AND next_action_on <= $2
+         AND status <> $3 AND status <> $4
+       ORDER BY next_action_on ASC, id ASC`,
+      [req.user!.id, horizon, ...CLOSED_STATUSES],
+    );
+    const items = rows.map(toDto) as Array<Record<string, unknown>>;
+    res.json({
+      today,
+      overdue: items.filter((a) => String(a.next_action_on) < today),
+      dueSoon: items.filter((a) => String(a.next_action_on) >= today),
+    });
   });
 
   r.get("/:id", async (req, res) => {

@@ -26,6 +26,11 @@ export const applicationInput = z.object({
   salary: optionalText(60),
   notes: optionalText(4000),
   applied_on: z.iso.date().optional().nullable().or(z.literal("")).transform((v) => (v ? v : null)),
+  next_action: optionalText(200),
+  next_action_on: z.iso.date().optional().nullable().or(z.literal("")).transform((v) => (v ? v : null)),
 });
+
+/** "YYYY-MM-DD", used by the client to tell the server which day it is where the user is. */
+export const isoDate = z.iso.date();
 
 export const applicationPatch = applicationInput.partial();

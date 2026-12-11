@@ -137,6 +137,54 @@ describe("applications", () => {
     expect((await request(app).get("/api/applications?limit=5000").set(auth)).status).toBe(400);
   });
 
+  it("splits follow-ups into overdue and due soon, relative to the given day", async () => {
+    const auth = await signup();
+    const make = (company: string, next_action_on: string, status = "applied") =>
+      request(app).post("/api/applications").set(auth)
+        .send({ company, role: "SDE", status, next_action: "Chase recruiter", next_action_on });
+    await make("Late", "2026-12-01");
+    await make("Today", "2026-12-10");
+    await make("ThisWeek", "2026-12-15");
+    await make("FarOff", "2027-01-20");
+    await request(app).post("/api/applications").set(auth).send({ company: "NoDate", role: "SDE" });
+
+    const { body } = await request(app).get("/api/applications/follow-ups?today=2026-12-10").set(auth);
+    expect(body.today).toBe("2026-12-10");
+    expect(body.overdue.map((a: { company: string }) => a.company)).toEqual(["Late"]);
+    expect(body.dueSoon.map((a: { company: string }) => a.company)).toEqual(["Today", "ThisWeek"]);
+  });
+
+  it("does not chase applications that are already closed", async () => {
+    const auth = await signup();
+    for (const status of ["rejected", "ghosted", "interview"]) {
+      await request(app).post("/api/applications").set(auth)
+        .send({ company: status, role: "SDE", status, next_action_on: "2026-12-01" });
+    }
+    const { body } = await request(app).get("/api/applications/follow-ups?today=2026-12-10").set(auth);
+    expect(body.overdue.map((a: { company: string }) => a.company)).toEqual(["interview"]);
+  });
+
+  it("keeps follow-ups per user and rejects a malformed day", async () => {
+    const mine = await signup();
+    const theirs = await signup("other-followups@example.com");
+    await request(app).post("/api/applications").set(mine)
+      .send({ company: "Mine", role: "SDE", next_action_on: "2026-12-01" });
+    const { body } = await request(app).get("/api/applications/follow-ups?today=2026-12-10").set(theirs);
+    expect(body.overdue).toHaveLength(0);
+    expect((await request(app).get("/api/applications/follow-ups?today=not-a-date").set(mine)).status).toBe(400);
+  });
+
+  it("round-trips the next action and clears it when blanked", async () => {
+    const auth = await signup();
+    const { body: made } = await request(app).post("/api/applications").set(auth)
+      .send({ company: "Acme", role: "SDE", next_action: "Send thank-you note", next_action_on: "2026-12-20" });
+    expect(made).toMatchObject({ next_action: "Send thank-you note", next_action_on: "2026-12-20" });
+    const { body: cleared } = await request(app).patch(`/api/applications/${made.id}`).set(auth)
+      .send({ next_action: "", next_action_on: "" });
+    expect(cleared.next_action).toBeNull();
+    expect(cleared.next_action_on).toBeNull();
+  });
+
   it("starts a timeline when an application is created", async () => {
     const auth = await signup();
     const created = await request(app).post("/api/applications").set(auth)
