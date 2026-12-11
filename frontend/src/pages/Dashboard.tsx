@@ -43,16 +43,21 @@ export default function Dashboard() {
 
   const load = useCallback(async () => {
     try {
-      const [list, s, due] = await Promise.all([
+      const [list, s] = await Promise.all([
         api.list({ status: filter === "all" ? undefined : filter, q: query || undefined, page, limit: PAGE_SIZE }),
         api.stats(),
-        api.followUps(todayLocal()),
       ]);
       setItems(list.items);
       setPageInfo({ total: list.total, pages: list.pages });
       setStats(s);
-      setFollowUps(due);
       setError(null);
+
+      // The follow-ups panel is an extra, so it is fetched separately and its
+      // failure is swallowed. Bundling it into the Promise.all above meant that
+      // during a deploy — when the static site is live but the API is still a
+      // version behind and has no /follow-ups route — the whole dashboard
+      // failed to render instead of just hiding the panel.
+      api.followUps(todayLocal()).then(setFollowUps).catch(() => setFollowUps(null));
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not load applications");
     } finally {
