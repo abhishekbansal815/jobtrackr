@@ -12,8 +12,10 @@ export function createApp(db: Db) {
   const app = express();
   app.set("trust proxy", 1); // Render/Vercel sit behind a proxy; needed for correct client IPs in rate limiting
   app.use(helmet());
-  app.use(cors({ origin: config.corsOrigins }));
-  app.use(express.json({ limit: "100kb" }));
+  // Browsers hide every response header from JS except a short safe list, so
+  // the CSV download's filename would be invisible without naming it here.
+  app.use(cors({ origin: config.corsOrigins, exposedHeaders: ["Content-Disposition"] }));
+  app.use(express.json({ limit: "2mb" })); // CSV imports arrive as a JSON string
 
   app.get("/health", async (_req, res) => {
     try {

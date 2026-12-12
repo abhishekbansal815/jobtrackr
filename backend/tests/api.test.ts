@@ -137,6 +137,77 @@ describe("applications", () => {
     expect((await request(app).get("/api/applications?limit=5000").set(auth)).status).toBe(400);
   });
 
+  it("exports a CSV with a header and the user's rows", async () => {
+    const auth = await signup();
+    await request(app).post("/api/applications").set(auth)
+      .send({ company: "Acme, Inc", role: "SDE", notes: 'He said "soon"', applied_on: "2026-12-01" });
+    const res = await request(app).get("/api/applications/export.csv").set(auth);
+    expect(res.status).toBe(200);
+    expect(res.headers["content-type"]).toMatch(/text\/csv/);
+    expect(res.headers["content-disposition"]).toMatch(/attachment; filename="jobtrackr-\d{4}-\d{2}-\d{2}\.csv"/);
+    const [header, first] = res.text.split("\r\n");
+    expect(header.split(",")).toContain("company");
+    expect(first).toContain('"Acme, Inc"');       // comma forced quoting
+    expect(first).toContain('"He said ""soon"""'); // quotes doubled
+  });
+
+  it("re-imports its own export without losing anything", async () => {
+    const source = await signup();
+    await request(app).post("/api/applications").set(source)
+      .send({ company: "Acme, Inc", role: "Backend Engineer", status: "interview",
+              source: "LinkedIn", location: "Remote", applied_on: "2026-12-01",
+              next_action: "Call back", next_action_on: "2026-12-20", notes: "line1\nline2" });
+    const csv = (await request(app).get("/api/applications/export.csv").set(source)).text;
+
+    const target = await signup("importer@example.com");
+    const res = await request(app).post("/api/applications/import").set(target).send({ csv });
+    expect(res.body).toMatchObject({ imported: 1, skipped: 0, errors: [] });
+
+    const { body } = await request(app).get("/api/applications").set(target);
+    expect(body.items[0]).toMatchObject({
+      company: "Acme, Inc", role: "Backend Engineer", status: "interview",
+      location: "Remote", applied_on: "2026-12-01", next_action_on: "2026-12-20", notes: "line1\nline2",
+    });
+  });
+
+  it("imports the good rows and reports the bad ones by line number", async () => {
+    const auth = await signup();
+    const csv = [
+      "company,role,status,applied_on",
+      "Good One,SDE,applied,2026-12-01",
+      ",SDE,applied,2026-12-01",            // line 3: no company
+      "Bad Status,SDE,nonsense,2026-12-01", // line 4: status not in the list
+      "Bad Date,SDE,applied,31-12-2026",    // line 5: not an ISO date
+      "Good Two,SDE,offer,",                // line 6: blank date is allowed
+    ].join("\n");
+    const res = await request(app).post("/api/applications/import").set(auth).send({ csv });
+    expect(res.body.imported).toBe(2);
+    expect(res.body.skipped).toBe(3);
+    expect(res.body.errors.map((e: { row: number }) => e.row)).toEqual([3, 4, 5]);
+    expect(res.body.errors[0].field).toBe("company");
+
+    const { body } = await request(app).get("/api/applications").set(auth);
+    expect(body.items.map((a: { company: string }) => a.company).sort()).toEqual(["Good One", "Good Two"]);
+  });
+
+  it("gives imported rows a status timeline like any other application", async () => {
+    const auth = await signup();
+    await request(app).post("/api/applications/import").set(auth)
+      .send({ csv: "company,role,status\nAcme,SDE,screening" });
+    const { body: list } = await request(app).get("/api/applications").set(auth);
+    const { body: hist } = await request(app).get(`/api/applications/${list.items[0].id}/history`).set(auth);
+    expect(hist.items).toEqual([expect.objectContaining({ from_status: null, to_status: "screening" })]);
+  });
+
+  it("refuses a file with no company column, no data, or no csv field", async () => {
+    const auth = await signup();
+    const bad = (csv: string) => request(app).post("/api/applications/import").set(auth).send({ csv });
+    expect((await bad("role,status\nSDE,applied")).status).toBe(400);
+    expect((await bad("company,role")).status).toBe(400);
+    expect((await bad('company,role\n"never closed')).status).toBe(400);
+    expect((await request(app).post("/api/applications/import").set(auth).send({})).status).toBe(400);
+  });
+
   it("splits follow-ups into overdue and due soon, relative to the given day", async () => {
     const auth = await signup();
     const make = (company: string, next_action_on: string, status = "applied") =>

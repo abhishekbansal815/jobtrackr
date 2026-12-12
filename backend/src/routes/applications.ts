@@ -3,11 +3,19 @@ import type { Db } from "../db.js";
 import { requireAuth } from "../auth.js";
 import { HttpError } from "../http.js";
 import { STATUSES, applicationInput, applicationPatch, isoDate } from "../schemas.js";
+import { parseCsv, toCsv } from "../csv.js";
 
 const COLUMNS = ["company", "role", "status", "source", "job_url", "location", "salary", "notes", "applied_on",
   "next_action", "next_action_on"] as const;
 const SELECT = `SELECT id, company, role, status, source, job_url, location, salary, notes,
   applied_on, next_action, next_action_on, created_at, updated_at FROM applications`;
+
+/** Columns in the CSV, in order. Chosen so an export re-imports cleanly. */
+const CSV_COLUMNS = ["company", "role", "status", "source", "location", "salary",
+  "job_url", "applied_on", "next_action", "next_action_on", "notes"] as const;
+
+/** Enough for a real job search; small enough that one request stays quick. */
+const IMPORT_MAX_ROWS = 500;
 
 /** Statuses where chasing a reply no longer makes sense. */
 const CLOSED_STATUSES = ["rejected", "ghosted"] as const;
@@ -130,6 +138,76 @@ export function applicationsRouter(db: Db): Router {
     const responded = byStatus.screening + byStatus.interview + byStatus.offer + byStatus.rejected;
     const sent = total - byStatus.wishlist;
     res.json({ total, byStatus, responseRate: sent ? Math.round((responded / sent) * 100) : 0 });
+  });
+
+  r.get("/export.csv", async (req, res) => {
+    const { rows } = await db.query(
+      `${SELECT} WHERE user_id = $1 ORDER BY COALESCE(applied_on, created_at::date) DESC, id DESC`,
+      [req.user!.id],
+    );
+    const items = rows.map(toDto) as Array<Record<string, unknown>>;
+    const body = toCsv([
+      [...CSV_COLUMNS],
+      ...items.map((a) => CSV_COLUMNS.map((c) => a[c] as string | null)),
+    ]);
+    res.setHeader("Content-Type", "text/csv; charset=utf-8");
+    res.setHeader("Content-Disposition",
+      `attachment; filename="jobtrackr-${localDateString(new Date())}.csv"`);
+    res.send(body);
+  });
+
+  /**
+   * Imports a CSV. Rows are independent: a bad row is reported and skipped
+   * rather than failing the whole file, because a 200-row export with one
+   * mistyped date should not be all-or-nothing.
+   */
+  r.post("/import", async (req, res) => {
+    const text = (req.body as { csv?: unknown } | undefined)?.csv;
+    if (typeof text !== "string" || !text.trim()) {
+      throw new HttpError(400, "Expected a 'csv' field containing the file contents");
+    }
+
+    let rows: string[][];
+    try {
+      rows = parseCsv(text);
+    } catch {
+      throw new HttpError(400, "That file could not be read as CSV (a quoted field is never closed)");
+    }
+    if (rows.length < 2) throw new HttpError(400, "The file needs a header row and at least one row of data");
+
+    const header = rows[0].map((h) => h.trim().toLowerCase());
+    for (const required of ["company", "role"]) {
+      if (!header.includes(required)) throw new HttpError(400, `The header row is missing a "${required}" column`);
+    }
+    const body = rows.slice(1);
+    if (body.length > IMPORT_MAX_ROWS) {
+      throw new HttpError(400, `That file has ${body.length} rows; the limit is ${IMPORT_MAX_ROWS} at a time`);
+    }
+
+    const errors: Array<{ row: number; field: string; message: string }> = [];
+    let imported = 0;
+
+    for (const [i, cells] of body.entries()) {
+      const line = i + 2; // 1-based, and the header is line 1
+      const record = Object.fromEntries(header.map((h, c) => [h, (cells[c] ?? "").trim()]));
+      const parsed = applicationInput.safeParse(record);
+      if (!parsed.success) {
+        for (const issue of parsed.error.issues) {
+          errors.push({ row: line, field: String(issue.path[0] ?? ""), message: issue.message });
+        }
+        continue;
+      }
+      const a = parsed.data;
+      const { rows: made } = await db.query<{ id: number }>(
+        `INSERT INTO applications (user_id, ${COLUMNS.join(", ")})
+         VALUES ($1, ${COLUMNS.map((_, n) => `$${n + 2}`).join(", ")}) RETURNING id, status`,
+        [req.user!.id, ...COLUMNS.map((c) => a[c])],
+      );
+      await recordStatus(db, made[0].id, null, a.status);
+      imported++;
+    }
+
+    res.json({ imported, skipped: body.length - imported, errors });
   });
 
   /**
