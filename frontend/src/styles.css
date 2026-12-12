@@ -82,3 +82,13 @@ th { font-size: .78rem; text-transform: uppercase; letter-spacing: .04em; color:
 .due-late { color: var(--danger); }
 .row-overdue { background: #fff7f6; }
 .row-overdue td:first-child { box-shadow: inset 3px 0 0 var(--danger); }
+
+/* Import / export */
+.import-export { flex-basis: 100%; margin: .6rem 0 .25rem; }
+.import-export .row { gap: .4rem; }
+.import-export button { padding: .35rem .7rem; }
+.import-result { margin-top: .5rem; }
+.import-result p { margin: 0; }
+.import-result ul { margin: .4rem 0 0; padding-left: 1.1rem; }
+.import-result li { margin: .15rem 0; }
+.import-result summary { cursor: pointer; color: var(--danger); }

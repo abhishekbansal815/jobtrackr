@@ -31,6 +31,13 @@ export interface ListParams { status?: Status; q?: string; page?: number; limit?
 /** Applications needing a nudge, split around the client's own idea of today. */
 export interface FollowUps { today: string; overdue: Application[]; dueSoon: Application[] }
 
+/** What the importer made of a file: how many rows went in, and what was wrong with the rest. */
+export interface ImportResult {
+  imported: number;
+  skipped: number;
+  errors: Array<{ row: number; field: string; message: string }>;
+}
+
 const BASE = (import.meta.env.VITE_API_URL ?? "").replace(/\/$/, "");
 const TOKEN_KEY = "jobtrackr.token";
 
@@ -81,6 +88,20 @@ export const api = {
   stats: () => request<Stats>("/api/applications/stats"),
   history: (id: number) => request<{ items: StatusChange[] }>(`/api/applications/${id}/history`),
   followUps: (today: string) => request<FollowUps>(`/api/applications/follow-ups?today=${today}`),
+  importCsv: (csv: string) =>
+    request<ImportResult>("/api/applications/import", { method: "POST", body: JSON.stringify({ csv }) }),
+
+  /** The export needs the auth header, so it is fetched rather than linked, then saved as a file. */
+  exportCsv: async (): Promise<{ blob: Blob; filename: string }> => {
+    const token = tokenStore.get();
+    const res = await fetch(`${BASE}/api/applications/export.csv`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+    if (!res.ok) throw new ApiError(res.status, `Export failed (${res.status})`);
+    const disposition = res.headers.get("content-disposition") ?? "";
+    const named = /filename="([^"]+)"/.exec(disposition);
+    return { blob: await res.blob(), filename: named?.[1] ?? "jobtrackr.csv" };
+  },
   create: (a: ApplicationInput) => request<Application>("/api/applications", { method: "POST", body: JSON.stringify(a) }),
   update: (id: number, a: ApplicationInput) =>
     request<Application>(`/api/applications/${id}`, { method: "PATCH", body: JSON.stringify(a) }),

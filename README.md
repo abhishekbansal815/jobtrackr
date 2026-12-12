@@ -34,6 +34,7 @@ Browser (static site) ──HTTPS/JSON──▶ Express API (Render) ──SQL�
 - Search company and role (case-insensitive, literal text), with paged results and a total count.
 - A status timeline per application: every change is recorded, with how long it sat at each stage.
 - Follow-up reminders: a next action and date per application, with overdue rows flagged and a panel of what is due this week.
+- CSV export and import. An export re-imports cleanly; a bad row is reported with its line number and skipped rather than failing the whole file.
 - Summary: total, awaiting reply, interviews, offers and response rate
   (screening + interview + offer + rejected, divided by applications actually sent).
 - Every query is scoped to the logged-in user; a test proves one user can't read or edit another's data.
@@ -53,6 +54,8 @@ All `/api/applications` routes need `Authorization: Bearer <token>`.
 | GET | `/api/applications/stats` | | `{ total, byStatus, responseRate }` |
 | GET | `/api/applications/:id/history` | | `{ items: StatusChange[] }` |
 | GET | `/api/applications/follow-ups` | `?today=YYYY-MM-DD` | `{ today, overdue, dueSoon }` |
+| GET | `/api/applications/export.csv` | | CSV file download |
+| POST | `/api/applications/import` | `{ csv }` | `{ imported, skipped, errors }` |
 | GET | `/api/applications/:id` | | `Application` |
 | POST | `/api/applications` | `{ company, role, status?, source?, job_url?, location?, salary?, notes?, applied_on? }` | `201 Application` |
 | PATCH | `/api/applications/:id` | any of the fields above | `Application` |
@@ -96,7 +99,7 @@ directory, same build command, and `vercel.json` already carries the SPA rewrite
 - [x] Search by company or role, and pagination
 - [x] Status history: a timeline of every status change per application
 - [x] Follow-up reminders: next action date and a "due this week" panel
-- [ ] CSV export and import
+- [x] CSV export and import
 - [ ] Job-description match: paste a JD and get the skills it asks for, using a free LLM API
 - [ ] Charts: applications per week and a status funnel
 - [ ] Integration tests against a real Postgres in CI

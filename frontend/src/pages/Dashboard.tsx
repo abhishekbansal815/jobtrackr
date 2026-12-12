@@ -5,6 +5,7 @@ import ApplicationForm from "../components/ApplicationForm";
 import StatusBadge, { STATUS_LABEL } from "../components/StatusBadge";
 import StatusTimeline from "../components/StatusTimeline";
 import FollowUpPanel from "../components/FollowUpPanel";
+import ImportExport from "../components/ImportExport";
 import { todayLocal } from "../dates";
 
 type Editing = { mode: "new" } | { mode: "edit"; app: Application } | null;
@@ -125,6 +126,7 @@ export default function Dashboard() {
               placeholder="Search company or role…" onChange={(e) => setSearch(e.target.value)} />
             <button className="primary" onClick={() => setEditing({ mode: "new" })}>+ Add application</button>
           </div>
+          <ImportExport onImported={() => { setPage(1); void load(); }} />
         </div>
 
         {error && <p className="error" role="alert">{error}</p>}
