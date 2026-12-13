@@ -35,7 +35,7 @@ Browser (static site) ──HTTPS/JSON──▶ Express API (Render) ──SQL�
 - A status timeline per application: every change is recorded, with how long it sat at each stage.
 - Follow-up reminders: a next action and date per application, with overdue rows flagged and a panel of what is due this week.
 - CSV export and import. An export re-imports cleanly; a bad row is reported with its line number and skipped rather than failing the whole file.
-- Charts: applications sent per week, and a funnel of how far they got. The funnel reads the status history, so it counts stages an application *reached* rather than where it sits now. Hand-drawn SVG, no charting dependency, with a table view of the same numbers.
+- Charts: applications sent per week, and a funnel of how far they got. The funnel reads the status history, so it counts stages an application *reached* rather than where it sits now, and reaching a stage implies the ones before it. Hand-drawn SVG, no charting dependency, with a table view of the same numbers.
 - Summary: total, awaiting reply, interviews, offers and response rate
   (screening + interview + offer + rejected, divided by applications actually sent).
 - Every query is scoped to the logged-in user; a test proves one user can't read or edit another's data.

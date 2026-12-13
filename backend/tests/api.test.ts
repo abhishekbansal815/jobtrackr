@@ -175,6 +175,34 @@ describe("applications", () => {
     ]);
   });
 
+  it("counts earlier funnel stages for an application entered part-way through", async () => {
+    const auth = await signup();
+    // Added straight at interview: its history never mentions applied or screening,
+    // but it plainly got that far.
+    await request(app).post("/api/applications").set(auth)
+      .send({ company: "Straight to interview", role: "SDE", status: "interview" });
+    await request(app).post("/api/applications").set(auth)
+      .send({ company: "On the list", role: "SDE", status: "wishlist" });
+
+    const { body } = await request(app).get("/api/applications/analytics?today=2026-12-13").set(auth);
+    expect(body.funnel).toEqual([
+      { status: "applied", reached: 1 },      // not 0 — wishlist is excluded, the interview counts
+      { status: "screening", reached: 1 },
+      { status: "interview", reached: 1 },
+      { status: "offer", reached: 0 },
+    ]);
+  });
+
+  it("never lets a later funnel stage exceed an earlier one", async () => {
+    const auth = await signup();
+    for (const status of ["offer", "interview", "screening", "applied", "wishlist", "rejected"]) {
+      await request(app).post("/api/applications").set(auth).send({ company: status, role: "SDE", status });
+    }
+    const { body } = await request(app).get("/api/applications/analytics?today=2026-12-13").set(auth);
+    const counts = body.funnel.map((f: { reached: number }) => f.reached);
+    expect(counts).toEqual([...counts].sort((a: number, b: number) => b - a));
+  });
+
   it("keeps one user's analytics away from another", async () => {
     const mine = await signup();
     const theirs = await signup("other-analytics@example.com");

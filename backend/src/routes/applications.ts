@@ -195,10 +195,17 @@ export function applicationsRouter(db: Db): Router {
       if (!everReached.has(row.to_status)) everReached.set(row.to_status, new Set());
       everReached.get(row.to_status)!.add(row.application_id);
     }
-    const funnel = FUNNEL_STAGES.map((status) => ({
-      status,
-      reached: everReached.get(status)?.size ?? 0,
-    }));
+    // Reaching a stage implies every stage before it, even when the record
+    // does not say so — an application entered straight at "interview" was
+    // plainly applied for. Counting only exact matches undercounts the top of
+    // the funnel and lets a later stage look better than the one before it.
+    const funnel = FUNNEL_STAGES.map((status, i) => {
+      const atOrBeyond = new Set<number>();
+      for (const later of FUNNEL_STAGES.slice(i)) {
+        for (const id of everReached.get(later) ?? []) atOrBeyond.add(id);
+      }
+      return { status, reached: atOrBeyond.size };
+    });
 
     res.json({ perWeek, funnel });
   });
