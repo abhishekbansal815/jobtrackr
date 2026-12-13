@@ -31,6 +31,12 @@ export interface ListParams { status?: Status; q?: string; page?: number; limit?
 /** Applications needing a nudge, split around the client's own idea of today. */
 export interface FollowUps { today: string; overdue: Application[]; dueSoon: Application[] }
 
+/** Numbers behind the two charts. */
+export interface Analytics {
+  perWeek: Array<{ weekStart: string; count: number }>;
+  funnel: Array<{ status: Status; reached: number }>;
+}
+
 /** What the importer made of a file: how many rows went in, and what was wrong with the rest. */
 export interface ImportResult {
   imported: number;
@@ -88,6 +94,7 @@ export const api = {
   stats: () => request<Stats>("/api/applications/stats"),
   history: (id: number) => request<{ items: StatusChange[] }>(`/api/applications/${id}/history`),
   followUps: (today: string) => request<FollowUps>(`/api/applications/follow-ups?today=${today}`),
+  analytics: (today: string) => request<Analytics>(`/api/applications/analytics?today=${today}`),
   importCsv: (csv: string) =>
     request<ImportResult>("/api/applications/import", { method: "POST", body: JSON.stringify({ csv }) }),
 

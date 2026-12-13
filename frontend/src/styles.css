@@ -92,3 +92,28 @@ th { font-size: .78rem; text-transform: uppercase; letter-spacing: .04em; color:
 .import-result ul { margin: .4rem 0 0; padding-left: 1.1rem; }
 .import-result li { margin: .15rem 0; }
 .import-result summary { cursor: pointer; color: var(--danger); }
+
+/* Charts */
+.analytics h3 { margin: 0 0 .5rem; font-weight: 600; }
+.chart-grid { display: grid; grid-template-columns: 1.4fr 1fr; gap: 1.5rem; align-items: start; }
+.chart { width: 100%; height: auto; overflow: visible; }
+.chart .axis { font-size: 11px; fill: var(--muted); font-variant-numeric: tabular-nums; }
+.chart .mid { text-anchor: middle; }
+
+.funnel { list-style: none; margin: 0; padding: 0; display: grid; gap: .45rem; }
+.funnel li { display: grid; grid-template-columns: 5.5rem 1fr auto; align-items: center; gap: .6rem; font-size: .88rem; }
+.funnel-name { color: var(--muted); }
+.funnel-track { background: var(--bg); border-radius: 4px; height: 1.1rem; overflow: hidden; }
+.funnel-bar { display: block; height: 100%; border-radius: 4px; }
+.funnel-value { font-variant-numeric: tabular-nums; }
+
+.chart-tables { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; align-items: start; }
+.chart-tables table { width: 100%; border-collapse: collapse; font-size: .85rem; }
+.chart-tables caption { text-align: left; margin-bottom: .35rem; }
+.chart-tables th { text-align: left; font-weight: 600; color: var(--muted); }
+.chart-tables th, .chart-tables td { padding: .18rem .4rem .18rem 0; border-bottom: 1px solid var(--border); }
+.chart-tables td:last-child, .chart-tables th:last-child { text-align: right; font-variant-numeric: tabular-nums; }
+
+@media (max-width: 760px) {
+  .chart-grid, .chart-tables { grid-template-columns: 1fr; }
+}

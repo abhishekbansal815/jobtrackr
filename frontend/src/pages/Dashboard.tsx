@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
-import { api, STATUSES, type Application, type ApplicationInput, type FollowUps, type Stats, type Status } from "../api";
+import { api, STATUSES, type Analytics as AnalyticsData, type Application, type ApplicationInput, type FollowUps, type Stats, type Status } from "../api";
 import { useAuth } from "../auth";
 import ApplicationForm from "../components/ApplicationForm";
 import StatusBadge, { STATUS_LABEL } from "../components/StatusBadge";
 import StatusTimeline from "../components/StatusTimeline";
 import FollowUpPanel from "../components/FollowUpPanel";
 import ImportExport from "../components/ImportExport";
+import Analytics from "../components/Analytics";
 import { todayLocal } from "../dates";
 
 type Editing = { mode: "new" } | { mode: "edit"; app: Application } | null;
@@ -30,6 +31,7 @@ export default function Dashboard() {
   const [editing, setEditing] = useState<Editing>(null);
   const [historyFor, setHistoryFor] = useState<Application | null>(null);
   const [followUps, setFollowUps] = useState<FollowUps | null>(null);
+  const [analytics, setAnalytics] = useState<AnalyticsData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -59,6 +61,7 @@ export default function Dashboard() {
       // version behind and has no /follow-ups route — the whole dashboard
       // failed to render instead of just hiding the panel.
       api.followUps(todayLocal()).then(setFollowUps).catch(() => setFollowUps(null));
+      api.analytics(todayLocal()).then(setAnalytics).catch(() => setAnalytics(null));
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not load applications");
     } finally {
@@ -109,6 +112,8 @@ export default function Dashboard() {
       )}
 
       {followUps && <FollowUpPanel data={followUps} onOpen={(a) => setEditing({ mode: "edit", app: a })} />}
+
+      {analytics && <Analytics data={analytics} />}
 
       <section className="card">
         <div className="row between wrap">

@@ -35,6 +35,7 @@ Browser (static site) ──HTTPS/JSON──▶ Express API (Render) ──SQL�
 - A status timeline per application: every change is recorded, with how long it sat at each stage.
 - Follow-up reminders: a next action and date per application, with overdue rows flagged and a panel of what is due this week.
 - CSV export and import. An export re-imports cleanly; a bad row is reported with its line number and skipped rather than failing the whole file.
+- Charts: applications sent per week, and a funnel of how far they got. The funnel reads the status history, so it counts stages an application *reached* rather than where it sits now. Hand-drawn SVG, no charting dependency, with a table view of the same numbers.
 - Summary: total, awaiting reply, interviews, offers and response rate
   (screening + interview + offer + rejected, divided by applications actually sent).
 - Every query is scoped to the logged-in user; a test proves one user can't read or edit another's data.
@@ -54,6 +55,7 @@ All `/api/applications` routes need `Authorization: Bearer <token>`.
 | GET | `/api/applications/stats` | | `{ total, byStatus, responseRate }` |
 | GET | `/api/applications/:id/history` | | `{ items: StatusChange[] }` |
 | GET | `/api/applications/follow-ups` | `?today=YYYY-MM-DD` | `{ today, overdue, dueSoon }` |
+| GET | `/api/applications/analytics` | `?weeks=12` `?today=YYYY-MM-DD` | `{ perWeek, funnel }` |
 | GET | `/api/applications/export.csv` | | CSV file download |
 | POST | `/api/applications/import` | `{ csv }` | `{ imported, skipped, errors }` |
 | GET | `/api/applications/:id` | | `Application` |
@@ -101,7 +103,7 @@ directory, same build command, and `vercel.json` already carries the SPA rewrite
 - [x] Follow-up reminders: next action date and a "due this week" panel
 - [x] CSV export and import
 - [ ] Job-description match: paste a JD and get the skills it asks for, using a free LLM API
-- [ ] Charts: applications per week and a status funnel
+- [x] Charts: applications per week and a status funnel
 - [ ] Integration tests against a real Postgres in CI
 - [ ] Wrap multi-statement writes (application + timeline entry) in a transaction
 - [ ] One-click "Try the demo" button on the login screen
