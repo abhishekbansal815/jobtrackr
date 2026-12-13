@@ -17,12 +17,23 @@ const CSV_COLUMNS = ["company", "role", "status", "source", "location", "salary"
 /** Enough for a real job search; small enough that one request stays quick. */
 const IMPORT_MAX_ROWS = 500;
 
+/** The pipeline, in order. Wishlist is not a stage, and rejected/ghosted are exits. */
+const FUNNEL_STAGES = ["applied", "screening", "interview", "offer"] as const;
+
 /** Statuses where chasing a reply no longer makes sense. */
 const CLOSED_STATUSES = ["rejected", "ghosted"] as const;
 
 /** A Date as "YYYY-MM-DD" in the running process's own timezone, not UTC. */
 function localDateString(d: Date): string {
   return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
+}
+
+/** The Monday on or before a given day, as "YYYY-MM-DD". */
+function weekStart(isoDay: string): string {
+  const d = new Date(`${isoDay}T00:00:00Z`);
+  const offset = (d.getUTCDay() + 6) % 7;  // Sunday is 0, so shift to make Monday 0
+  d.setUTCDate(d.getUTCDate() - offset);
+  return d.toISOString().slice(0, 10);
 }
 
 /** Adds whole days to a "YYYY-MM-DD" string and returns the same format. */
@@ -138,6 +149,58 @@ export function applicationsRouter(db: Db): Router {
     const responded = byStatus.screening + byStatus.interview + byStatus.offer + byStatus.rejected;
     const sent = total - byStatus.wishlist;
     res.json({ total, byStatus, responseRate: sent ? Math.round((responded / sent) * 100) : 0 });
+  });
+
+  /**
+   * Numbers for the two charts: how many applications went out each week, and
+   * how far they got. The funnel counts applications that ever *reached* a
+   * stage, read from the status history, rather than where they sit now —
+   * otherwise an offer that was later declined would vanish from "interview".
+   */
+  r.get("/analytics", async (req, res) => {
+    const weeks = intQuery(req.query.weeks, "weeks", 12, 1, 52);
+    const today = req.query.today === undefined
+      ? localDateString(new Date())
+      : isoDate.parse(req.query.today);
+
+    const dated = await db.query<{ applied_on: Date | string | null }>(
+      "SELECT applied_on FROM applications WHERE user_id = $1 AND applied_on IS NOT NULL",
+      [req.user!.id],
+    );
+    const counts = new Map<string, number>();
+    for (const row of dated.rows) {
+      const day = row.applied_on instanceof Date
+        ? localDateString(row.applied_on)
+        : String(row.applied_on).slice(0, 10);
+      const start = weekStart(day);
+      counts.set(start, (counts.get(start) ?? 0) + 1);
+    }
+    // Always emit a continuous run of weeks, so a quiet week shows as a gap
+    // rather than being silently dropped and distorting the shape.
+    const perWeek: Array<{ weekStart: string; count: number }> = [];
+    let cursor = weekStart(today);
+    for (let i = 0; i < weeks; i++) {
+      perWeek.unshift({ weekStart: cursor, count: counts.get(cursor) ?? 0 });
+      cursor = addDays(cursor, -7);
+    }
+
+    const reached = await db.query<{ application_id: number; to_status: string }>(
+      `SELECT DISTINCT h.application_id, h.to_status
+         FROM status_history h JOIN applications a ON a.id = h.application_id
+        WHERE a.user_id = $1`,
+      [req.user!.id],
+    );
+    const everReached = new Map<string, Set<number>>();
+    for (const row of reached.rows) {
+      if (!everReached.has(row.to_status)) everReached.set(row.to_status, new Set());
+      everReached.get(row.to_status)!.add(row.application_id);
+    }
+    const funnel = FUNNEL_STAGES.map((status) => ({
+      status,
+      reached: everReached.get(status)?.size ?? 0,
+    }));
+
+    res.json({ perWeek, funnel });
   });
 
   r.get("/export.csv", async (req, res) => {

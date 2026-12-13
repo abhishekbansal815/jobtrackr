@@ -137,6 +137,54 @@ describe("applications", () => {
     expect((await request(app).get("/api/applications?limit=5000").set(auth)).status).toBe(400);
   });
 
+  it("buckets applications into weeks, including quiet ones", async () => {
+    const auth = await signup();
+    // 2026-12-07 is a Monday; 2026-12-09 falls in the same week.
+    for (const applied_on of ["2026-12-07", "2026-12-09", "2026-11-23"]) {
+      await request(app).post("/api/applications").set(auth).send({ company: "C", role: "SDE", applied_on });
+    }
+    const { body } = await request(app).get("/api/applications/analytics?weeks=4&today=2026-12-11").set(auth);
+    // The window ends with the week containing "today" — never a future bar.
+    expect(body.perWeek).toEqual([
+      { weekStart: "2026-11-16", count: 0 },
+      { weekStart: "2026-11-23", count: 1 },
+      { weekStart: "2026-11-30", count: 0 },   // a quiet week is a gap, not a missing bar
+      { weekStart: "2026-12-07", count: 2 },
+    ]);
+  });
+
+  it("counts the funnel by stages ever reached, not current status", async () => {
+    const auth = await signup();
+    const make = async (company: string, path: string[]) => {
+      const { body } = await request(app).post("/api/applications").set(auth).send({ company, role: "SDE" });
+      for (const status of path) {
+        await request(app).patch(`/api/applications/${body.id}`).set(auth).send({ status });
+      }
+    };
+    await make("Went all the way", ["screening", "interview", "offer"]);
+    await make("Rejected after interview", ["screening", "interview", "rejected"]);
+    await make("Still screening", ["screening"]);
+    await make("Never heard back", []);
+
+    const { body } = await request(app).get("/api/applications/analytics?today=2026-12-11").set(auth);
+    expect(body.funnel).toEqual([
+      { status: "applied", reached: 4 },
+      { status: "screening", reached: 3 },
+      { status: "interview", reached: 2 },   // counts the one later rejected
+      { status: "offer", reached: 1 },
+    ]);
+  });
+
+  it("keeps one user's analytics away from another", async () => {
+    const mine = await signup();
+    const theirs = await signup("other-analytics@example.com");
+    await request(app).post("/api/applications").set(mine)
+      .send({ company: "Mine", role: "SDE", applied_on: "2026-12-07" });
+    const { body } = await request(app).get("/api/applications/analytics?today=2026-12-11").set(theirs);
+    expect(body.perWeek.every((w: { count: number }) => w.count === 0)).toBe(true);
+    expect(body.funnel.every((f: { reached: number }) => f.reached === 0)).toBe(true);
+  });
+
   it("exports a CSV with a header and the user's rows", async () => {
     const auth = await signup();
     await request(app).post("/api/applications").set(auth)
