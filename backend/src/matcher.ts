@@ -88,6 +88,9 @@ const ALIASES: Record<string, string[]> = {
   mongodb: ["mongo"],
   "amazon web services": ["aws"],
   "google cloud platform": ["gcp"],
+  // Naming a unit-test framework is evidence of unit testing. Integration
+  // testing is deliberately left strict: a framework name alone doesn't show it.
+  "unit testing": ["unit tests", "vitest", "jest", "mocha", "pytest", "junit"],
 };
 
 const norm = (s: string) => s.toLowerCase().replace(/\s+/g, " ").trim();
@@ -98,12 +101,21 @@ function mentions(text: string, term: string): boolean {
   return new RegExp(`(?<![a-z0-9+#.])${escapeRe(term)}(?![a-z0-9+#]|\\.[a-z0-9])`, "i").test(text);
 }
 
+// Models often decorate a skill ("CI/CD pipelines", "Docker experience"); the
+// bare name is what someone writes in their own list, so try that too.
+const GENERIC_SUFFIX = /\s+(?:pipelines?|frameworks?|experience|development|tools?|tooling|skills?|knowledge)$/;
+
 export function hasSkill(profile: string, skill: string): boolean {
-  const name = norm(skill);
-  if (!name) return false;
+  const full = norm(skill);
+  if (!full) return false;
   const text = norm(profile);
-  const terms = new Set([name, ...(ALIASES[name] ?? [])]);
-  for (const [canon, alts] of Object.entries(ALIASES)) if (alts.includes(name)) { terms.add(canon); alts.forEach((a) => terms.add(a)); }
+  const names = new Set([full, full.replace(GENERIC_SUFFIX, "")].filter(Boolean));
+  const terms = new Set<string>();
+  for (const name of names) {
+    terms.add(name);
+    (ALIASES[name] ?? []).forEach((a) => terms.add(a));
+    for (const [canon, alts] of Object.entries(ALIASES)) if (alts.includes(name)) { terms.add(canon); alts.forEach((a) => terms.add(a)); }
+  }
   return [...terms].some((t) => mentions(text, t));
 }
 

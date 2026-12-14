@@ -24,6 +24,19 @@ describe("hasSkill", () => {
     expect(hasSkill("built REST services", "REST APIs")).toBe(true);
   });
 
+  it("looks past generic words the model adds to a skill", () => {
+    expect(hasSkill("Git, GitHub Actions", "CI/CD pipelines")).toBe(true);
+    expect(hasSkill("Docker, AWS", "Docker experience")).toBe(true);
+    expect(hasSkill("Express", "Express framework")).toBe(true);
+    // stripping must not loosen whole-word matching
+    expect(hasSkill("JavaScript", "Java frameworks")).toBe(false);
+  });
+
+  it("counts a unit-test framework as unit testing, but not as integration testing", () => {
+    expect(hasSkill("Vitest, Zod", "unit testing")).toBe(true);
+    expect(hasSkill("Vitest, Zod", "integration testing")).toBe(false);
+  });
+
   it("is case-insensitive and ignores blanks", () => {
     expect(hasSkill("TYPESCRIPT", "typescript")).toBe(true);
     expect(hasSkill("anything", "  ")).toBe(false);
