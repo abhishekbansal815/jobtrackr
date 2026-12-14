@@ -14,5 +14,10 @@ export const config = {
   // In production a real secret is mandatory; locally a dev default keeps setup to zero steps.
   jwtSecret: required("JWT_SECRET", isProd ? undefined : "dev-only-secret-change-me-please-32chars"),
   jwtExpiresIn: "7d",
+  // Optional: without a key the job-description matcher reports itself as not configured; nothing else is affected.
+  groqApiKey: process.env.GROQ_API_KEY ?? "",
+  groqBaseUrl: process.env.GROQ_BASE_URL ?? "https://api.groq.com/openai/v1",
+  // Groq retires models regularly; GROQ_MODEL lets the deploy switch without a code change.
+  groqModel: process.env.GROQ_MODEL ?? "openai/gpt-oss-120b",
   corsOrigins: (process.env.CORS_ORIGIN ?? "http://localhost:5173").split(",").map((s) => s.trim()),
 };
