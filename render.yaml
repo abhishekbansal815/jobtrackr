@@ -20,6 +20,8 @@ services:
         fromDatabase:
           name: jobtrackr-db
           property: connectionString
+      - key: GROQ_API_KEY
+        sync: false # optional; free key from console.groq.com turns on the job-description match
       - key: CORS_ORIGIN
         sync: false # set to the frontend URL, e.g. https://jobtrackr.vercel.app
 

@@ -36,6 +36,7 @@ Browser (static site) ──HTTPS/JSON──▶ Express API (Render) ──SQL�
 - Follow-up reminders: a next action and date per application, with overdue rows flagged and a panel of what is due this week.
 - CSV export and import. An export re-imports cleanly; a bad row is reported with its line number and skipped rather than failing the whole file.
 - Charts: applications sent per week, and a funnel of how far they got. The funnel reads the status history, so it counts stages an application *reached* rather than where it sits now, and reaching a stage implies the ones before it. Hand-drawn SVG, no charting dependency, with a table view of the same numbers.
+- Job-description match: paste a posting and see which of its skills appear in your own list. An LLM (Groq, free tier) only *reads the posting* and lists the skills it names; whether you have each one is decided by plain code against the text you wrote (whole-word matching plus a few aliases like `postgres` / `PostgreSQL`), so the model can never flatter you. If the API key is missing or Groq is down, only that card shows a friendly message; nothing else is affected.
 - Summary: total, awaiting reply, interviews, offers and response rate
   (screening + interview + offer + rejected, divided by applications actually sent).
 - Every query is scoped to the logged-in user; a test proves one user can't read or edit another's data.
@@ -84,6 +85,14 @@ npm install
 npm run dev                   # http://localhost:5173, proxies /api to the local API
 ```
 
+Job-description match (all need a token):
+
+| Method | Path | Body | Returns |
+|---|---|---|---|
+| GET | `/api/match/profile` | | `{ skills }` |
+| PUT | `/api/match/profile` | `{ skills }` | `{ skills }` |
+| POST | `/api/match` | `{ description }` (40 to 8000 chars) | `{ required, niceToHave: { have, missing }, score }`. `503` if no key is set, `502` if Groq fails |
+
 ## Deploy (free)
 
 1. **Render:** New → Blueprint → pick this repo. `render.yaml` creates the API and the Postgres database and
@@ -92,6 +101,7 @@ npm run dev                   # http://localhost:5173, proxies /api to the local
    publish directory `dist`, environment variable `VITE_API_URL` = the API URL. Add a rewrite rule
    `/*` → `/index.html` (action: Rewrite) so client-side routes survive a page refresh.
 3. Set the API's `CORS_ORIGIN` to the frontend URL.
+4. Optional: set `GROQ_API_KEY` (free at console.groq.com) on the API to turn on the job-description match. Without it everything else works and that card says it isn't set up. The model defaults to `openai/gpt-oss-120b`; Groq retires models from time to time, so `GROQ_MODEL` overrides it without a code change.
 
 The frontend is a plain static bundle, so it deploys unchanged to Vercel or Netlify if you prefer: same root
 directory, same build command, and `vercel.json` already carries the SPA rewrite.
@@ -102,7 +112,7 @@ directory, same build command, and `vercel.json` already carries the SPA rewrite
 - [x] Status history: a timeline of every status change per application
 - [x] Follow-up reminders: next action date and a "due this week" panel
 - [x] CSV export and import
-- [ ] Job-description match: paste a JD and get the skills it asks for, using a free LLM API
+- [x] Job-description match: paste a JD and see which of its skills you already list
 - [x] Charts: applications per week and a status funnel
 - [ ] Integration tests against a real Postgres in CI
 - [ ] Wrap multi-statement writes (application + timeline entry) in a transaction
