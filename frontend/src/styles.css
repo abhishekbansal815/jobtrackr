@@ -117,3 +117,15 @@ th { font-size: .78rem; text-transform: uppercase; letter-spacing: .04em; color:
 @media (max-width: 760px) {
   .chart-grid, .chart-tables { grid-template-columns: 1fr; }
 }
+
+/* Job description match */
+.job-match h2 { font-size: 1.05rem; margin: 0; }
+.job-match label { display: grid; gap: .3rem; font-size: .85rem; font-weight: 600; }
+.job-match textarea { resize: vertical; width: 100%; }
+.match-score { margin: .2rem 0 .6rem; }
+.match-group h3 { font-size: .85rem; margin: 0 0 .3rem; color: var(--muted); }
+.match-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .25rem; }
+.match-have { color: #067647; }
+.match-missing { color: #b54708; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+@media (max-width: 640px) { .job-match .grid2 { grid-template-columns: 1fr; } }

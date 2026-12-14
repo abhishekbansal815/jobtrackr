@@ -54,6 +54,9 @@ export const tokenStore = {
   clear: () => { try { localStorage.removeItem(TOKEN_KEY); } catch { /* ignore */ } },
 };
 
+export interface MatchGroup { have: string[]; missing: string[] }
+export interface MatchResult { required: MatchGroup; niceToHave: MatchGroup; score: number | null }
+
 export class ApiError extends Error {
   constructor(public status: number, message: string, public details?: { field: string; message: string }[]) {
     super(message);
@@ -109,6 +112,11 @@ export const api = {
     const named = /filename="([^"]+)"/.exec(disposition);
     return { blob: await res.blob(), filename: named?.[1] ?? "jobtrackr.csv" };
   },
+  matchProfile: () => request<{ skills: string }>("/api/match/profile"),
+  saveMatchProfile: (skills: string) =>
+    request<{ skills: string }>("/api/match/profile", { method: "PUT", body: JSON.stringify({ skills }) }),
+  matchJob: (description: string) =>
+    request<MatchResult>("/api/match", { method: "POST", body: JSON.stringify({ description }) }),
   create: (a: ApplicationInput) => request<Application>("/api/applications", { method: "POST", body: JSON.stringify(a) }),
   update: (id: number, a: ApplicationInput) =>
     request<Application>(`/api/applications/${id}`, { method: "PATCH", body: JSON.stringify(a) }),

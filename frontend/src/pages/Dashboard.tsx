@@ -7,6 +7,7 @@ import StatusTimeline from "../components/StatusTimeline";
 import FollowUpPanel from "../components/FollowUpPanel";
 import ImportExport from "../components/ImportExport";
 import Analytics from "../components/Analytics";
+import JobMatch from "../components/JobMatch";
 import { todayLocal } from "../dates";
 
 type Editing = { mode: "new" } | { mode: "edit"; app: Application } | null;
@@ -114,6 +115,8 @@ export default function Dashboard() {
       {followUps && <FollowUpPanel data={followUps} onOpen={(a) => setEditing({ mode: "edit", app: a })} />}
 
       {analytics && <Analytics data={analytics} />}
+
+      <JobMatch />
 
       <section className="card">
         <div className="row between wrap">
