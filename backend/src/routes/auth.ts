@@ -3,6 +3,7 @@ import type { Db } from "../db.js";
 import { checkPassword, hashPassword, requireAuth, signToken } from "../auth.js";
 import { HttpError } from "../http.js";
 import { loginSchema, registerSchema } from "../schemas.js";
+import { DEMO_EMAIL, ensureFreshDemo } from "../demo.js";
 
 export function authRouter(db: Db): Router {
   const r = Router();
@@ -18,8 +19,16 @@ export function authRouter(db: Db): Router {
     res.status(201).json({ token: signToken(rows[0]), user: rows[0] });
   });
 
+  // "Try the demo": one click, no password. Rebuilds the demo data if it is stale.
+  r.post("/demo", async (_req, res) => {
+    const { user } = await ensureFreshDemo(db);
+    res.json({ token: signToken(user), user });
+  });
+
   r.post("/login", async (req, res) => {
     const body = loginSchema.parse(req.body);
+    // Logging in with the demo login from the README gets the same fresh data as the button.
+    if (body.email === DEMO_EMAIL) await ensureFreshDemo(db);
     const { rows } = await db.query<{ id: number; email: string; name: string; password_hash: string }>(
       "SELECT id, email, name, password_hash FROM users WHERE email = $1", [body.email]);
     const u = rows[0];
