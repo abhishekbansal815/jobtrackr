@@ -13,7 +13,8 @@
     "start": "node dist/server.js",
     "migrate": "node dist/migrate.js",
     "test": "vitest run",
-    "typecheck": "tsc -p tsconfig.json --noEmit"
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test:pg": "vitest run tests/pg"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",
