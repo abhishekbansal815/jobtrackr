@@ -5,8 +5,8 @@ that shows how many applications are waiting, how many reached interviews, and y
 
 **Live app:** https://jobtrackr-web.onrender.com · **API health:** https://jobtrackr-api-4gzx.onrender.com/health
 
-**Demo login:** `demo@jobtrackr.app` / `jobtrackr-demo` — already has a few applications in it, so you can
-see the dashboard without signing up.
+**Try it:** press **Try the demo** on the login screen, or log in with `demo@jobtrackr.app` / `jobtrackr-demo`.
+The demo has 25 sample applications with backdated histories, and rebuilds itself every day, so change anything you like.
 
 > The API runs on Render's free tier, which sleeps after 15 minutes without traffic. The first request after
 > that can take up to a minute while it wakes up.
@@ -20,7 +20,7 @@ see the dashboard without signing up.
 | Frontend | React 19, TypeScript, Vite, React Router | Render (static site) |
 | API | Node.js 22, Express 5, TypeScript, Zod, JWT, bcrypt | Render (free web service) |
 | Database | PostgreSQL with versioned SQL migrations | Render Postgres (free) |
-| Quality | Vitest + Supertest against in-memory Postgres (pg-mem), GitHub Actions CI | GitHub |
+| Quality | Vitest + Supertest: fast tests on in-memory Postgres (pg-mem), integration tests on real PostgreSQL 16 and 18; GitHub Actions CI | GitHub |
 
 ```
 Browser (static site) ──HTTPS/JSON──▶ Express API (Render) ──SQL──▶ PostgreSQL (Render)
@@ -40,6 +40,11 @@ Browser (static site) ──HTTPS/JSON──▶ Express API (Render) ──SQL�
 - Summary: total, awaiting reply, interviews, offers and response rate
   (screening + interview + offer + rejected, divided by applications actually sent).
 - Every query is scoped to the logged-in user; a test proves one user can't read or edit another's data.
+- Writes that touch two tables (an application and its first timeline entry, or an edit and its status change)
+  run in one transaction with the row locked, so a failure or two simultaneous edits can't leave the timeline
+  wrong. Proven by tests against real PostgreSQL that pg-mem can't run (it ignores `ROLLBACK`).
+- A one-click demo that rebuilds itself when its data is a day old. Free hosting has no reliable scheduler,
+  so the reset happens lazily on the next visit, inside a transaction that also stops two visitors seeding twice.
 - Validation with field-level error messages, one JSON error format, rate-limited auth routes,
   security headers (helmet), CORS allow-list, `/health` endpoint that also checks the database.
 
@@ -67,6 +72,14 @@ All `/api/applications` routes need `Authorization: Bearer <token>`.
 
 Statuses: `wishlist`, `applied`, `screening`, `interview`, `offer`, `rejected`, `ghosted`.
 
+Job-description match (all need a token):
+
+| Method | Path | Body | Returns |
+|---|---|---|---|
+| GET | `/api/match/profile` | | `{ skills }` |
+| PUT | `/api/match/profile` | `{ skills }` | `{ skills }` |
+| POST | `/api/match` | `{ description }` (40 to 8000 chars) | `{ required, niceToHave: { have, missing }, score }`. `503` if no key is set, `502` if Groq fails |
+
 ## Run it locally
 
 Needs Node 20+ and a PostgreSQL database.
@@ -78,6 +91,8 @@ cp .env.example .env          # set DATABASE_URL to your local Postgres
 npm install
 npm run dev                   # http://localhost:4000, runs migrations on start
 npm test                      # no database needed: tests use an in-memory Postgres
+TEST_DATABASE_URL=postgres://localhost/jobtrackr_test npm run test:pg
+                              # integration tests on real Postgres (WIPES that database)
 
 # Web (second terminal)
 cd frontend
@@ -85,18 +100,12 @@ npm install
 npm run dev                   # http://localhost:5173, proxies /api to the local API
 ```
 
-Job-description match (all need a token):
-
-| Method | Path | Body | Returns |
-|---|---|---|---|
-| GET | `/api/match/profile` | | `{ skills }` |
-| PUT | `/api/match/profile` | `{ skills }` | `{ skills }` |
-| POST | `/api/match` | `{ description }` (40 to 8000 chars) | `{ required, niceToHave: { have, missing }, score }`. `503` if no key is set, `502` if Groq fails |
-
 ## Deploy (free)
 
-1. **Render:** New → Blueprint → pick this repo. `render.yaml` creates the API and the Postgres database and
-   generates `JWT_SECRET`. Set `CORS_ORIGIN` to the frontend URL.
+1. **Render:** New → Blueprint → pick this repo. `render.yaml` creates the API and generates `JWT_SECRET`.
+   Set `DATABASE_URL` to any PostgreSQL connection string (Render Postgres, or a free Neon project, whose
+   free tier does not expire), and `CORS_ORIGIN` to the frontend URL. Migrations run on start, and the demo
+   account builds itself on first use.
 2. **Frontend:** New → Static Site → same repo. Root directory `frontend`, build `npm install && npm run build`,
    publish directory `dist`, environment variable `VITE_API_URL` = the API URL. Add a rewrite rule
    `/*` → `/index.html` (action: Rewrite) so client-side routes survive a page refresh.
@@ -114,10 +123,10 @@ directory, same build command, and `vercel.json` already carries the SPA rewrite
 - [x] CSV export and import
 - [x] Job-description match: paste a JD and see which of its skills you already list
 - [x] Charts: applications per week and a status funnel
-- [ ] Integration tests against a real Postgres in CI
-- [ ] Wrap multi-statement writes (application + timeline entry) in a transaction
-- [ ] One-click "Try the demo" button on the login screen
-- [ ] Nightly reset of the demo account back to its seed data
+- [x] Integration tests against a real Postgres in CI
+- [x] Wrap multi-statement writes (application + timeline entry) in a transaction
+- [x] One-click "Try the demo" button on the login screen
+- [x] Daily reset of the demo account back to its seed data
 
 ## License
 

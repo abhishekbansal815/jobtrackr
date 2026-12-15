@@ -1,4 +1,6 @@
-# Render Blueprint: the API (free web service) + its Postgres database (free plan).
+# Render Blueprint: the API (free web service). DATABASE_URL is set by hand so the
+# database can live anywhere; the database below is the original free Render one,
+# kept only until the move to Neon is confirmed (Render's free Postgres expires).
 services:
   - type: web
     name: jobtrackr-api
@@ -17,9 +19,7 @@ services:
       - key: JWT_SECRET
         generateValue: true
       - key: DATABASE_URL
-        fromDatabase:
-          name: jobtrackr-db
-          property: connectionString
+        sync: false # any Postgres connection string, set in the dashboard (e.g. a free Neon project)
       - key: GROQ_API_KEY
         sync: false # optional; free key from console.groq.com turns on the job-description match
       - key: CORS_ORIGIN
