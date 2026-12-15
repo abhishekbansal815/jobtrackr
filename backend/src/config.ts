@@ -9,7 +9,9 @@ const isProd = process.env.NODE_ENV === "production";
 
 export const config = {
   port: Number(process.env.PORT ?? 4000),
-  databaseUrl: process.env.DATABASE_URL ?? "postgres://postgres:postgres@localhost:5432/jobtrackr",
+  // In production a missing DATABASE_URL must stop the boot with a clear error,
+  // not quietly fall back to localhost and fail on the first request.
+  databaseUrl: required("DATABASE_URL", isProd ? undefined : "postgres://postgres:postgres@localhost:5432/jobtrackr"),
   dbSsl: process.env.DB_SSL === "true",
   // In production a real secret is mandatory; locally a dev default keeps setup to zero steps.
   jwtSecret: required("JWT_SECRET", isProd ? undefined : "dev-only-secret-change-me-please-32chars"),

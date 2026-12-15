@@ -1,7 +1,7 @@
 import { readdir, readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
-import type { Db } from "./db.js";
+import { inTransaction, type Db } from "./db.js";
 
 const MIGRATIONS_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../migrations");
 
@@ -14,8 +14,13 @@ export async function runMigrations(db: Db): Promise<string[]> {
   const applied: string[] = [];
   for (const f of files) {
     if (done.has(f)) continue;
-    await db.query(await readFile(path.join(MIGRATIONS_DIR, f), "utf8"));
-    await db.query("INSERT INTO schema_migrations (name) VALUES ($1)", [f]);
+    const sql = await readFile(path.join(MIGRATIONS_DIR, f), "utf8");
+    // A migration and its bookkeeping row commit together, so a failure halfway
+    // can't leave a half-applied schema that is marked as done (or not done).
+    await inTransaction(db, async (tx) => {
+      await tx.query(sql);
+      await tx.query("INSERT INTO schema_migrations (name) VALUES ($1)", [f]);
+    });
     applied.push(f);
   }
   return applied;

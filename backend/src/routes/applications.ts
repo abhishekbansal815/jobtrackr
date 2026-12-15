@@ -1,5 +1,5 @@
 import { Router } from "express";
-import type { Db } from "../db.js";
+import { inTransaction, type Db } from "../db.js";
 import { requireAuth } from "../auth.js";
 import { HttpError } from "../http.js";
 import { STATUSES, applicationInput, applicationPatch, isoDate } from "../schemas.js";
@@ -268,12 +268,16 @@ export function applicationsRouter(db: Db): Router {
         continue;
       }
       const a = parsed.data;
-      const { rows: made } = await db.query<{ id: number }>(
-        `INSERT INTO applications (user_id, ${COLUMNS.join(", ")})
-         VALUES ($1, ${COLUMNS.map((_, n) => `$${n + 2}`).join(", ")}) RETURNING id, status`,
-        [req.user!.id, ...COLUMNS.map((c) => a[c])],
-      );
-      await recordStatus(db, made[0].id, null, a.status);
+      // Each row is its own transaction: rows stay independent of each other,
+      // but a row never lands without its first history entry.
+      await inTransaction(db, async (tx) => {
+        const { rows: made } = await tx.query<{ id: number }>(
+          `INSERT INTO applications (user_id, ${COLUMNS.join(", ")})
+           VALUES ($1, ${COLUMNS.map((_, n) => `$${n + 2}`).join(", ")}) RETURNING id, status`,
+          [req.user!.id, ...COLUMNS.map((c) => a[c])],
+        );
+        await recordStatus(tx, made[0].id, null, a.status);
+      });
       imported++;
     }
 
@@ -315,14 +319,17 @@ export function applicationsRouter(db: Db): Router {
 
   r.post("/", async (req, res) => {
     const a = applicationInput.parse(req.body);
-    const { rows } = await db.query<{ id: number }>(
-      `INSERT INTO applications (user_id, ${COLUMNS.join(", ")})
-       VALUES ($1, ${COLUMNS.map((_, i) => `$${i + 2}`).join(", ")}) RETURNING id`,
-      [req.user!.id, ...COLUMNS.map((c) => a[c])],
-    );
-    const created = await db.query(`${SELECT} WHERE id = $1`, [rows[0].id]);
-    await recordStatus(db, rows[0].id, null, created.rows[0].status);
-    res.status(201).json(toDto(created.rows[0]));
+    const created = await inTransaction(db, async (tx) => {
+      const { rows } = await tx.query<{ id: number }>(
+        `INSERT INTO applications (user_id, ${COLUMNS.join(", ")})
+         VALUES ($1, ${COLUMNS.map((_, i) => `$${i + 2}`).join(", ")}) RETURNING id`,
+        [req.user!.id, ...COLUMNS.map((c) => a[c])],
+      );
+      const row = (await tx.query(`${SELECT} WHERE id = $1`, [rows[0].id])).rows[0];
+      await recordStatus(tx, rows[0].id, null, row.status);
+      return row;
+    });
+    res.status(201).json(toDto(created));
   });
 
   r.get("/:id/history", async (req, res) => {
@@ -343,21 +350,26 @@ export function applicationsRouter(db: Db): Router {
     if (!keys.length) throw new HttpError(400, "Nothing to update");
     const id = Number(req.params.id);
 
-    // Read the status first: once the UPDATE lands, what it used to be is gone.
-    const before = await db.query<{ status: string }>(
-      "SELECT status FROM applications WHERE id = $1 AND user_id = $2", [id, req.user!.id]);
-    if (!before.rowCount) throw new HttpError(404, "Application not found");
+    const after = await inTransaction(db, async (tx) => {
+      // Read the status first: once the UPDATE lands, what it used to be is gone.
+      // FOR UPDATE locks the row, so two edits at once can't both read the same
+      // "before" and record a status change that never happened.
+      const before = await tx.query<{ status: string }>(
+        "SELECT status FROM applications WHERE id = $1 AND user_id = $2 FOR UPDATE", [id, req.user!.id]);
+      if (!before.rowCount) throw new HttpError(404, "Application not found");
 
-    const sets = keys.map((k, i) => `${k} = $${i + 3}`).join(", ");
-    await db.query(
-      `UPDATE applications SET ${sets}, updated_at = now() WHERE id = $1 AND user_id = $2`,
-      [id, req.user!.id, ...keys.map((k) => patch[k])],
-    );
+      const sets = keys.map((k, i) => `${k} = $${i + 3}`).join(", ");
+      await tx.query(
+        `UPDATE applications SET ${sets}, updated_at = now() WHERE id = $1 AND user_id = $2`,
+        [id, req.user!.id, ...keys.map((k) => patch[k])],
+      );
 
-    const after = (await db.query(`${SELECT} WHERE id = $1`, [id])).rows[0];
-    if (after.status !== before.rows[0].status) {
-      await recordStatus(db, id, before.rows[0].status, after.status);
-    }
+      const row = (await tx.query(`${SELECT} WHERE id = $1`, [id])).rows[0];
+      if (row.status !== before.rows[0].status) {
+        await recordStatus(tx, id, before.rows[0].status, row.status);
+      }
+      return row;
+    });
     res.json(toDto(after));
   });
 
