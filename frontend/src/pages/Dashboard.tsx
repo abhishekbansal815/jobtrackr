@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
-import { api, STATUSES, type Analytics as AnalyticsData, type Application, type ApplicationInput, type FollowUps, type Stats, type Status } from "../api";
+import { api, DEMO_EMAIL, STATUSES, type Analytics as AnalyticsData, type Application, type ApplicationInput, type FollowUps, type Stats, type Status } from "../api";
 import { useAuth } from "../auth";
+import { useEscape } from "../useEscape";
 import ApplicationForm from "../components/ApplicationForm";
 import StatusBadge, { STATUS_LABEL } from "../components/StatusBadge";
 import StatusTimeline from "../components/StatusTimeline";
@@ -30,6 +31,8 @@ export default function Dashboard() {
   const [page, setPage] = useState(1);
   const [pageInfo, setPageInfo] = useState({ total: 0, pages: 1 });
   const [editing, setEditing] = useState<Editing>(null);
+  const closeEditor = useCallback(() => setEditing(null), []);
+  useEscape(closeEditor);
   const [historyFor, setHistoryFor] = useState<Application | null>(null);
   const [followUps, setFollowUps] = useState<FollowUps | null>(null);
   const [analytics, setAnalytics] = useState<AnalyticsData | null>(null);
@@ -101,6 +104,12 @@ export default function Dashboard() {
           <button onClick={logout}>Log out</button>
         </div>
       </header>
+
+      {user?.email === DEMO_EMAIL && (
+        <p className="demo-banner" role="note">
+          You're in the demo. Change anything you like: the sample data resets every day.
+        </p>
+      )}
 
       {stats && (
         <section className="stats" aria-label="Summary">

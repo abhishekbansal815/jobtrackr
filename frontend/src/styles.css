@@ -129,3 +129,8 @@ th { font-size: .78rem; text-transform: uppercase; letter-spacing: .04em; color:
 .match-missing { color: #b54708; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 @media (max-width: 640px) { .job-match .grid2 { grid-template-columns: 1fr; } }
+
+/* "Try the demo" on the login and sign-up pages */
+.demo-cta { display: grid; justify-items: center; gap: .4rem; margin: 1rem 0 .5rem; padding-top: .9rem; border-top: 1px solid var(--border); }
+.demo-cta button { width: 100%; }
+.demo-banner { background: var(--bg); border: 1px dashed var(--border); border-radius: 8px; padding: .5rem .8rem; font-size: .85rem; }

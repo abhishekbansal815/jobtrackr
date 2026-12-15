@@ -47,6 +47,9 @@ export interface ImportResult {
 const BASE = (import.meta.env.VITE_API_URL ?? "").replace(/\/$/, "");
 const TOKEN_KEY = "jobtrackr.token";
 
+/** The public demo login (also in the README); its data is rebuilt daily. */
+export const DEMO_EMAIL = "demo@jobtrackr.app";
+
 // localStorage can throw (private mode, blocked storage); the app still works for the session.
 export const tokenStore = {
   get: () => { try { return localStorage.getItem(TOKEN_KEY); } catch { return null; } },
@@ -84,6 +87,7 @@ export const api = {
     request<{ token: string; user: User }>("/api/auth/register", { method: "POST", body: JSON.stringify({ name, email, password }) }),
   login: (email: string, password: string) =>
     request<{ token: string; user: User }>("/api/auth/login", { method: "POST", body: JSON.stringify({ email, password }) }),
+  demo: () => request<{ token: string; user: User }>("/api/auth/demo", { method: "POST" }),
   me: () => request<{ user: User }>("/api/auth/me"),
   list: (params: ListParams = {}) => {
     const qs = new URLSearchParams();

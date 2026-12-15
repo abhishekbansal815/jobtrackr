@@ -4,7 +4,7 @@ import { ApiError } from "../api";
 import { useAuth } from "../auth";
 
 export default function AuthPage({ mode }: { mode: "login" | "register" }) {
-  const { login, register } = useAuth();
+  const { login, register, tryDemo } = useAuth();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -12,13 +12,11 @@ export default function AuthPage({ mode }: { mode: "login" | "register" }) {
   const [busy, setBusy] = useState(false);
   const isLogin = mode === "login";
 
-  async function submit(e: FormEvent) {
-    e.preventDefault();
+  async function run(action: () => Promise<void>) {
     setError(null);
     setBusy(true);
     try {
-      if (isLogin) await login(email, password);
-      else await register(name, email, password);
+      await action();
     } catch (err) {
       if (err instanceof ApiError && err.details?.length) setError(err.details.map((d) => d.message).join(". "));
       else if (err instanceof ApiError) setError(err.message);
@@ -26,6 +24,11 @@ export default function AuthPage({ mode }: { mode: "login" | "register" }) {
     } finally {
       setBusy(false);
     }
+  }
+
+  function submit(e: FormEvent) {
+    e.preventDefault();
+    void run(() => (isLogin ? login(email, password) : register(name, email, password)));
   }
 
   return (
@@ -46,6 +49,11 @@ export default function AuthPage({ mode }: { mode: "login" | "register" }) {
           {error && <p className="error" role="alert">{error}</p>}
           <button className="primary" disabled={busy}>{busy ? "Please wait…" : isLogin ? "Log in" : "Create account"}</button>
         </form>
+        <div className="demo-cta">
+          <span className="muted small">or</span>
+          <button type="button" onClick={() => void run(tryDemo)} disabled={busy}>Try the demo</button>
+          <span className="muted small">No sign-up. Sample data that resets every day.</span>
+        </div>
         <p className="muted small">
           {isLogin ? <>New here? <Link to="/register">Create an account</Link></> : <>Have an account? <Link to="/login">Log in</Link></>}
         </p>

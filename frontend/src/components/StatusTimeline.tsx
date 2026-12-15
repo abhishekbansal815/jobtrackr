@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, type Application, type StatusChange } from "../api";
 import StatusBadge from "./StatusBadge";
+import { useEscape } from "../useEscape";
 
 /** Whole days between two timestamps, floored, never negative. */
 function daysBetween(a: string, b: string): number {
@@ -20,6 +21,7 @@ function spent(days: number): string {
 export default function StatusTimeline({ app, onClose }: { app: Application; onClose: () => void }) {
   const [items, setItems] = useState<StatusChange[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  useEscape(onClose);
 
   useEffect(() => {
     let live = true;

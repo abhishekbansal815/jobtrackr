@@ -6,6 +6,7 @@ interface AuthState {
   loading: boolean;
   login: (email: string, password: string) => Promise<void>;
   register: (name: string, email: string, password: string) => Promise<void>;
+  tryDemo: () => Promise<void>;
   logout: () => void;
 }
 
@@ -30,6 +31,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     },
     register: async (name, email, password) => {
       const r = await api.register(name, email, password);
+      tokenStore.set(r.token);
+      setUser(r.user);
+    },
+    tryDemo: async () => {
+      const r = await api.demo();
       tokenStore.set(r.token);
       setUser(r.user);
     },
