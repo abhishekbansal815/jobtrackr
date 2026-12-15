@@ -86,9 +86,13 @@ function historyDto(row: HistoryRow) {
  * ever fails the application still saves, which is the safer way round.
  */
 async function recordStatus(db: Db, applicationId: number, from: string | null, to: string): Promise<void> {
+  // Stamp the time now rather than relying on the column default: inside a
+  // transaction Postgres's now() is when the transaction *began*, so an edit
+  // that waited on the row lock would be dated before the edit it waited for,
+  // and the timeline would show the changes out of order.
   await db.query(
-    "INSERT INTO status_history (application_id, from_status, to_status) VALUES ($1, $2, $3)",
-    [applicationId, from, to],
+    "INSERT INTO status_history (application_id, from_status, to_status, changed_at) VALUES ($1, $2, $3, $4)",
+    [applicationId, from, to, new Date()],
   );
 }
 
