@@ -5,6 +5,7 @@ import { createApp } from "../src/app.js";
 import { runMigrations } from "../src/migrate.js";
 import type { Db } from "../src/db.js";
 import { DEMO_EMAIL, DEMO_PASSWORD, ensureFreshDemo } from "../src/demo.js";
+import { signToken } from "../src/auth.js";
 
 let db: Db;
 let app: ReturnType<typeof createApp>;
@@ -50,8 +51,9 @@ describe("demo seed", () => {
 
   it("dates follow-ups and applications relative to today", async () => {
     const { user } = await ensureFreshDemo(db, NOW);
-    const token = (await request(app).post("/api/auth/login").send({ email: DEMO_EMAIL, password: DEMO_PASSWORD })).body.token;
-    const auth = { Authorization: `Bearer ${token}` };
+    // Sign the token directly: logging in would rebuild the demo for the real
+    // today, and this test pins "today" to NOW.
+    const auth = { Authorization: `Bearer ${signToken(user)}` };
     const f = (await request(app).get("/api/applications/follow-ups?today=2026-12-15").set(auth)).body;
     expect(f.overdue.length).toBeGreaterThanOrEqual(2);
     expect(f.dueSoon.length).toBeGreaterThanOrEqual(3);
@@ -121,5 +123,39 @@ describe("demo endpoints", () => {
   it("the demo user still needs the right password", async () => {
     const res = await request(app).post("/api/auth/login").send({ email: DEMO_EMAIL, password: "wrong" });
     expect(res.status).toBe(401);
+  });
+});
+
+describe("sessions", () => {
+  it("ends a session whose account no longer exists", async () => {
+    const { body } = await request(app).post("/api/auth/register").send({ name: "Gone", email: "gone@example.com", password: "secret123" });
+    await db.query("DELETE FROM users WHERE id = $1", [body.user.id]);
+    const auth = { Authorization: `Bearer ${body.token}` };
+    expect((await request(app).get("/api/auth/me").set(auth)).status).toBe(401);
+    expect((await request(app).get("/api/applications").set(auth)).status).toBe(401);
+  });
+
+  it("rejects a token whose account number now belongs to someone else", async () => {
+    // What a database move or reset can cause: same id, different person.
+    const { body } = await request(app).post("/api/auth/register").send({ name: "New", email: "new@example.com", password: "secret123" });
+    const stale = signToken({ id: body.user.id, email: "old-owner@example.com", name: "Old" });
+    const res = await request(app).get("/api/applications").set({ Authorization: `Bearer ${stale}` });
+    expect(res.status).toBe(401);
+    expect(res.body.error).toMatch(/log in again/i);
+  });
+
+  it("refreshes a stale demo for a visitor who is still logged in", async () => {
+    const { user } = await ensureFreshDemo(db);
+    await db.query("DELETE FROM applications WHERE user_id = $1 AND company = 'Razorpay'", [user.id]);
+    await db.query("UPDATE app_state SET value = '1970-01-01T00:00:00.000Z' WHERE key = 'demo_seeded_at'");
+    await request(app).get("/api/auth/me").set({ Authorization: `Bearer ${signToken(user)}` }).expect(200);
+    expect(await count(user.id)).toBe(25);
+  });
+
+  it("leaves a fresh demo alone on page load", async () => {
+    const { user } = await ensureFreshDemo(db);
+    await db.query("DELETE FROM applications WHERE user_id = $1 AND company = 'Razorpay'", [user.id]);
+    await request(app).get("/api/auth/me").set({ Authorization: `Bearer ${signToken(user)}` }).expect(200);
+    expect(await count(user.id)).toBe(24); // a visitor's change survives until the daily rebuild
   });
 });

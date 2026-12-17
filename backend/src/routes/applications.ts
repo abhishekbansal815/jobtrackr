@@ -110,7 +110,7 @@ function toDto(row: Record<string, unknown>) {
 
 export function applicationsRouter(db: Db): Router {
   const r = Router();
-  r.use(requireAuth);
+  r.use(requireAuth(db));
 
   r.get("/", async (req, res) => {
     const status = typeof req.query.status === "string" && req.query.status ? req.query.status : undefined;

@@ -38,6 +38,11 @@ export function authRouter(db: Db): Router {
     res.json({ token: signToken(user), user });
   });
 
-  r.get("/me", requireAuth, (req, res) => res.json({ user: req.user }));
+  // The app calls this on every page load, so it is also where a visitor who
+  // stayed logged in to the demo gets the daily rebuild (login isn't needed).
+  r.get("/me", requireAuth(db), async (req, res) => {
+    if (req.user!.email === DEMO_EMAIL) await ensureFreshDemo(db);
+    res.json({ user: req.user });
+  });
   return r;
 }

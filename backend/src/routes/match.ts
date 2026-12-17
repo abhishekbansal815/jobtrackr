@@ -14,7 +14,7 @@ const matchInput = z.object({
 
 export function matchRouter(db: Db, extract: Extractor): Router {
   const r = Router();
-  r.use(requireAuth);
+  r.use(requireAuth(db));
 
   r.get("/profile", async (req, res) => {
     const { rows } = await db.query<{ skills: string | null }>("SELECT skills FROM users WHERE id = $1", [req.user!.id]);
