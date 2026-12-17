@@ -29,12 +29,12 @@ interface Seed {
 // Every date is relative to the day the seed runs, so the demo never goes stale:
 // the weekly chart always shows recent weeks and follow-ups are always current.
 const SEED: Seed[] = [
+  { company: "Myntra", role: "Backend Engineer", source: "LinkedIn", location: "Bengaluru", ago: 1, path: ["applied"] },
+  { company: "Uplers", role: "Full Stack Developer", source: "Uplers", location: "Remote", ago: 2, path: ["applied"] },
+  { company: "Dream11", role: "Software Engineer", source: "Instahyre", location: "Mumbai", ago: 3, path: ["applied"] },
   { company: "Rippling", role: "Backend Engineer", source: "Company website", location: "Bengaluru", ago: 4, path: ["wishlist"] },
   { company: "Tekion", role: "Senior Backend Engineer", source: "LinkedIn", location: "Chennai", ago: 4, path: ["wishlist"], next: ["Apply when the role reopens", 22] },
-  { company: "Myntra", role: "Backend Engineer", source: "LinkedIn", location: "Bengaluru", ago: 5, path: ["applied"] },
   { company: "Flipkart", role: "SDE II - Backend", source: "Naukri", location: "Bengaluru", ago: 5, path: ["applied"], next: ["Nudge the recruiter on LinkedIn", 2] },
-  { company: "Uplers", role: "Full Stack Developer", source: "Uplers", location: "Remote", ago: 6, path: ["applied"] },
-  { company: "Dream11", role: "Software Engineer", source: "Instahyre", location: "Mumbai", ago: 6, path: ["applied"] },
   { company: "Atlassian", role: "Senior Software Engineer", source: "LinkedIn", location: "Bengaluru", ago: 6, path: ["wishlist", "applied", "screening"], next: ["Reply to the recruiter email", -2], notes: "Saved while the role was closed; applied the day it reopened." },
   { company: "Innovaccer", role: "Backend Engineer", source: "Naukri", location: "Noida", ago: 7, path: ["applied"] },
   { company: "Swiggy", role: "Backend Engineer", source: "LinkedIn", location: "Bengaluru", ago: 9, path: ["applied", "screening", "interview"], next: ["Send a thank-you note after round 2", -1] },
