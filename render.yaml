@@ -1,6 +1,7 @@
-# Render Blueprint: the API (free web service). DATABASE_URL is set by hand so the
-# database can live anywhere; the database below is the original free Render one,
-# kept only until the move to Neon is confirmed (Render's free Postgres expires).
+# Render Blueprint: the API (free web service). The database is not on Render: it is
+# a free Neon project, set by hand as DATABASE_URL (Render's free Postgres expires
+# after 30 days; Neon's free tier doesn't). Removing the old database from this file
+# does not delete it on Render.
 services:
   - type: web
     name: jobtrackr-api
@@ -25,9 +26,3 @@ services:
       - key: CORS_ORIGIN
         sync: false # set to the frontend URL, e.g. https://jobtrackr.vercel.app
 
-databases:
-  - name: jobtrackr-db
-    plan: free
-    region: singapore
-    databaseName: jobtrackr
-    user: jobtrackr
