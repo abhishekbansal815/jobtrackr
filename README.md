@@ -1,17 +1,32 @@
 # JobTrackr
 
-Track every job application in one place: company, role, status, source, links and notes, with a dashboard
-that shows how many applications are waiting, how many reached interviews, and your response rate.
+[![CI](https://github.com/abhishekbansal815/jobtrackr/actions/workflows/ci.yml/badge.svg)](https://github.com/abhishekbansal815/jobtrackr/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-**Live app:** https://jobtrackr-web.onrender.com · **API health:** https://jobtrackr-api-4gzx.onrender.com/health
+A full-stack job-application tracker: every application, status change and follow-up in one place, with charts
+and an AI job-description matcher.
 
-**Try it:** press **Try the demo** on the login screen, or log in with `demo@jobtrackr.app` / `jobtrackr-demo`.
-The demo has 25 sample applications with backdated histories, and rebuilds itself every day, so change anything you like.
+**[Open the live app](https://jobtrackr-web.onrender.com)** and press **Try the demo** (no sign-up). The demo has
+25 sample applications and rebuilds itself every day, so change anything you like.
+Prefer typing? `demo@jobtrackr.app` / `jobtrackr-demo`.
 
-> The API runs on Render's free tier, which sleeps after 15 minutes without traffic. The first request after
-> that can take up to a minute while it wakes up.
+**Built with** React · Node.js · TypeScript · Express · PostgreSQL (Neon) · Groq · GitHub Actions
 
-![CI](https://github.com/abhishekbansal815/jobtrackr/actions/workflows/ci.yml/badge.svg)
+> Hosted on free tiers: the API sleeps after 15 minutes without traffic, so the first request can take up to a
+> minute while it wakes up.
+
+![Dashboard: stats, follow-ups due this week and overdue](docs/screenshots/dashboard.png)
+
+<details>
+<summary><b>More screenshots</b>: charts, applications, status timeline, job-description match, login</summary>
+
+![Applications per week and a funnel of how far they got](docs/screenshots/charts.png)
+![Applications list with status filters, search and paging](docs/screenshots/applications.png)
+![Status timeline of one application](docs/screenshots/timeline.png)
+![Job-description match: required and nice-to-have skills against your list](docs/screenshots/job-match.png)
+![Login with the Try the demo button](docs/screenshots/login.png)
+
+</details>
 
 ## Stack
 
@@ -19,23 +34,26 @@ The demo has 25 sample applications with backdated histories, and rebuilds itsel
 |---|---|---|
 | Frontend | React 19, TypeScript, Vite, React Router | Render (static site) |
 | API | Node.js 22, Express 5, TypeScript, Zod, JWT, bcrypt | Render (free web service) |
-| Database | PostgreSQL with versioned SQL migrations | Render Postgres (free) |
+| Database | PostgreSQL with versioned SQL migrations | Neon (free, Singapore) |
+| AI | Groq (`openai/gpt-oss-120b`), reads job descriptions only | Groq free tier |
 | Quality | Vitest + Supertest: fast tests on in-memory Postgres (pg-mem), integration tests on real PostgreSQL 16 and 18; GitHub Actions CI | GitHub |
 
 ```
-Browser (static site) ──HTTPS/JSON──▶ Express API (Render) ──SQL──▶ PostgreSQL (Render)
-        Authorization: Bearer <JWT>
+Browser (static site) ──HTTPS/JSON──▶ Express API (Render) ──SQL/TLS──▶ PostgreSQL (Neon)
+        Authorization: Bearer <JWT>            │
+                                               └──HTTPS──▶ Groq (job-description match only)
 ```
 
 ## Features
 
-- Sign up and log in; passwords hashed with bcrypt, sessions as signed JWTs (7 days).
+- Sign up and log in; passwords hashed with bcrypt, sessions as signed JWTs (7 days). Every request also checks
+  that the account in the token still exists with the same email, so a token can't outlive its account.
 - Add, edit, delete applications; change status inline; filter by status with live counts.
 - Search company and role (case-insensitive, literal text), with paged results and a total count.
 - A status timeline per application: every change is recorded, with how long it sat at each stage.
 - Follow-up reminders: a next action and date per application, with overdue rows flagged and a panel of what is due this week.
 - CSV export and import. An export re-imports cleanly; a bad row is reported with its line number and skipped rather than failing the whole file.
-- Charts: applications sent per week, and a funnel of how far they got. The funnel reads the status history, so it counts stages an application *reached* rather than where it sits now, and reaching a stage implies the ones before it. Hand-drawn SVG, no charting dependency, with a table view of the same numbers.
+- Charts: applications sent per week, and a funnel of how far they got (each % is the share of the stage above). The funnel reads the status history, so it counts stages an application *reached* rather than where it sits now, and reaching a stage implies the ones before it. Hand-drawn SVG, no charting dependency, with a table view of the same numbers.
 - Job-description match: paste a posting and see which of its skills appear in your own list. An LLM (Groq, free tier) only *reads the posting* and lists the skills it names; whether you have each one is decided by plain code against the text you wrote (whole-word matching plus a few aliases like `postgres` / `PostgreSQL`), so the model can never flatter you. If the API key is missing or Groq is down, only that card shows a friendly message; nothing else is affected.
 - Summary: total, awaiting reply, interviews, offers and response rate
   (screening + interview + offer + rejected, divided by applications actually sent).
@@ -43,19 +61,20 @@ Browser (static site) ──HTTPS/JSON──▶ Express API (Render) ──SQL�
 - Writes that touch two tables (an application and its first timeline entry, or an edit and its status change)
   run in one transaction with the row locked, so a failure or two simultaneous edits can't leave the timeline
   wrong. Proven by tests against real PostgreSQL that pg-mem can't run (it ignores `ROLLBACK`).
-- A one-click demo that rebuilds itself when its data is a day old. Free hosting has no reliable scheduler,
+- A one-click demo that rebuilds itself when its data is a day old (checked at login and on page load). Free hosting has no reliable scheduler,
   so the reset happens lazily on the next visit, inside a transaction that also stops two visitors seeding twice.
 - Validation with field-level error messages, one JSON error format, rate-limited auth routes,
   security headers (helmet), CORS allow-list, `/health` endpoint that also checks the database.
 
 ## API
 
-All `/api/applications` routes need `Authorization: Bearer <token>`.
+All `/api/applications` and `/api/match` routes, and `/api/auth/me`, need `Authorization: Bearer <token>`.
 
 | Method | Path | Body / query | Returns |
 |---|---|---|---|
 | POST | `/api/auth/register` | `{ name, email, password }` | `201 { token, user }` |
 | POST | `/api/auth/login` | `{ email, password }` | `{ token, user }` |
+| POST | `/api/auth/demo` | | `{ token, user }` for the demo account, rebuilt first if stale |
 | GET | `/api/auth/me` | | `{ user }` |
 | GET | `/api/applications` | `?status=` `?q=` `?page=` `?limit=` (all optional) | `{ items, total, page, limit, pages }` |
 | GET | `/api/applications/stats` | | `{ total, byStatus, responseRate }` |
@@ -72,7 +91,7 @@ All `/api/applications` routes need `Authorization: Bearer <token>`.
 
 Statuses: `wishlist`, `applied`, `screening`, `interview`, `offer`, `rejected`, `ghosted`.
 
-Job-description match (all need a token):
+Job-description match:
 
 | Method | Path | Body | Returns |
 |---|---|---|---|
@@ -103,8 +122,8 @@ npm run dev                   # http://localhost:5173, proxies /api to the local
 ## Deploy (free)
 
 1. **Render:** New → Blueprint → pick this repo. `render.yaml` creates the API and generates `JWT_SECRET`.
-   Set `DATABASE_URL` to any PostgreSQL connection string (Render Postgres, or a free Neon project, whose
-   free tier does not expire), and `CORS_ORIGIN` to the frontend URL. Migrations run on start, and the demo
+   Set `DATABASE_URL` to any PostgreSQL connection string (this deployment uses a free Neon project, whose
+   free tier does not expire; use its direct, non-pooled address), and `CORS_ORIGIN` to the frontend URL. Migrations run on start, and the demo
    account builds itself on first use.
 2. **Frontend:** New → Static Site → same repo. Root directory `frontend`, build `npm install && npm run build`,
    publish directory `dist`, environment variable `VITE_API_URL` = the API URL. Add a rewrite rule
@@ -115,7 +134,22 @@ npm run dev                   # http://localhost:5173, proxies /api to the local
 The frontend is a plain static bundle, so it deploys unchanged to Vercel or Netlify if you prefer: same root
 directory, same build command, and `vercel.json` already carries the SPA rewrite.
 
-## Roadmap
+## Known limits
+
+- **Free hosting:** the API sleeps when idle (first request up to a minute) and runs in one region, Singapore.
+- **The demo is shared:** every visitor uses the same account, so you may see someone else's edits until the
+  daily rebuild. Real accounts are private to their owner.
+- **The matcher is literal:** it recognises skills by name plus a few aliases (`postgres`, `k8s`), not by meaning,
+  so a skill you describe differently from the posting can show as missing.
+- **No email:** follow-up reminders show in the app; nothing is sent by email.
+
+## Next
+
+- Email or calendar reminders for follow-ups
+- Smarter skill matching (synonyms, related tools) while keeping the decision in code, not the model
+- A browser extension to save a job posting straight from LinkedIn or Naukri
+
+## Done so far
 
 - [x] Search by company or role, and pagination
 - [x] Status history: a timeline of every status change per application
@@ -130,4 +164,4 @@ directory, same build command, and `vercel.json` already carries the SPA rewrite
 
 ## License
 
-MIT
+[MIT](LICENSE) © Abhishek Bansal
