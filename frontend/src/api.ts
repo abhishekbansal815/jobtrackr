@@ -77,6 +77,12 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     },
   });
   if (res.status === 204) return undefined as T;
+  if (res.status === 401 && token) {
+    // The API has ended this session (expired, or the account is gone):
+    // forget the token and start again from the login page.
+    tokenStore.clear();
+    window.location.assign("/login");
+  }
   const body = await res.json().catch(() => ({}));
   if (!res.ok) throw new ApiError(res.status, body.error ?? `Request failed (${res.status})`, body.details);
   return body as T;

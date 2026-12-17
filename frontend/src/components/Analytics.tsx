@@ -133,6 +133,10 @@ export default function Analytics({ data }: { data: Data }) {
           <div>
             <h3 className="muted small">How far they got</h3>
             <Funnel data={data.funnel} />
+            <p className="muted small funnel-note">
+              Counts every application that ever reached a stage, even if it was later rejected.
+              Each % is the share of the stage above it.
+            </p>
           </div>
         </div>
       )}
