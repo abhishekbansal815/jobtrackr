@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Try the live demo
+    url: https://jobtrackr-web.onrender.com
+    about: Check whether it happens in the live demo too.
