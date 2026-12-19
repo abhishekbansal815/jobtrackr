@@ -36,7 +36,7 @@ Prefer typing? `demo@jobtrackr.app` / `jobtrackr-demo`.
 | API | Node.js 22, Express 5, TypeScript, Zod, JWT, bcrypt | Render (free web service) |
 | Database | PostgreSQL with versioned SQL migrations | Neon (free, Singapore) |
 | AI | Groq (`openai/gpt-oss-120b`), reads job descriptions only | Groq free tier |
-| Quality | Vitest + Supertest: fast tests on in-memory Postgres (pg-mem), integration tests on real PostgreSQL 16 and 18; GitHub Actions CI | GitHub |
+| Quality | Vitest everywhere: API tests on in-memory Postgres (pg-mem), API integration tests on real PostgreSQL 16 and 18, web component tests in jsdom; GitHub Actions CI | GitHub |
 
 ```
 Browser (static site) ──HTTPS/JSON──▶ Express API (Render) ──SQL/TLS──▶ PostgreSQL (Neon)
@@ -117,6 +117,7 @@ TEST_DATABASE_URL=postgres://localhost/jobtrackr_test npm run test:pg
 cd frontend
 npm install
 npm run dev                   # http://localhost:5173, proxies /api to the local API
+npm test                      # component tests in jsdom
 ```
 
 ## Deploy (free)

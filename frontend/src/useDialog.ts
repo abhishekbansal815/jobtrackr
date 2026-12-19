@@ -38,10 +38,14 @@ export function useDialog<T extends HTMLElement>(onClose: () => void) {
     const dialog = ref.current;
     if (!dialog) return;
 
-    // offsetParent is null for anything hidden, so a collapsed section's
-    // controls don't become invisible tab stops.
+    // Skip anything hidden from the accessibility tree, so it can't become an
+    // invisible tab stop. This deliberately checks attributes rather than
+    // offsetParent: layout-based checks are correct only in a real browser,
+    // and the tests for this behaviour run in jsdom, which does no layout.
     const focusable = () =>
-      [...dialog.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((el) => el.offsetParent !== null);
+      [...dialog.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
+        (el) => el.closest("[hidden], [aria-hidden='true'], [inert]") === null,
+      );
 
     // Something inside may already have autoFocus; don't fight it.
     if (!dialog.contains(document.activeElement)) (focusable()[0] ?? dialog).focus();
