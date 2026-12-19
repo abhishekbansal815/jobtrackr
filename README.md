@@ -63,6 +63,9 @@ Browser (static site) ──HTTPS/JSON──▶ Express API (Render) ──SQL/T
   wrong. Proven by tests against real PostgreSQL that pg-mem can't run (it ignores `ROLLBACK`).
 - A one-click demo that rebuilds itself when its data is a day old (checked at login and on page load). Free hosting has no reliable scheduler,
   so the reset happens lazily on the next visit, inside a transaction that also stops two visitors seeding twice.
+- A link-preview card (Open Graph tags plus a 1200x630 image) so a link to the app renders properly when it is
+  posted on LinkedIn, Slack or WhatsApp. Those scrapers don't run JavaScript, so the tags are substituted into
+  `index.html` at build time rather than set from React.
 - Validation with field-level error messages, one JSON error format, rate-limited auth routes,
   security headers (helmet), CORS allow-list, `/health` endpoint that also checks the database.
 
@@ -127,7 +130,9 @@ npm test                      # component tests in jsdom
    free tier does not expire; use its direct, non-pooled address), and `CORS_ORIGIN` to the frontend URL. Migrations run on start, and the demo
    account builds itself on first use.
 2. **Frontend:** New → Static Site → same repo. Root directory `frontend`, build `npm install && npm run build`,
-   publish directory `dist`, environment variable `VITE_API_URL` = the API URL. Add a rewrite rule
+   publish directory `dist`, environment variable `VITE_API_URL` = the API URL. Set `VITE_PUBLIC_URL` to the
+   frontend's own URL as well if you deploy it somewhere other than the address in `vite.config.ts`, so the
+   link-preview card points at the right origin. Add a rewrite rule
    `/*` → `/index.html` (action: Rewrite) so client-side routes survive a page refresh.
 3. Set the API's `CORS_ORIGIN` to the frontend URL.
 4. Optional: set `GROQ_API_KEY` (free at console.groq.com) on the API to turn on the job-description match. Without it everything else works and that card says it isn't set up. The model defaults to `openai/gpt-oss-120b`; Groq retires models from time to time, so `GROQ_MODEL` overrides it without a code change.
