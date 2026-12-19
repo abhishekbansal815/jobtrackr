@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, DEMO_EMAIL, STATUSES, type Analytics as AnalyticsData, type Application, type ApplicationInput, type FollowUps, type Stats, type Status } from "../api";
 import { useAuth } from "../auth";
-import { useEscape } from "../useEscape";
 import ApplicationForm from "../components/ApplicationForm";
+import Modal from "../components/Modal";
 import StatusBadge, { STATUS_LABEL } from "../components/StatusBadge";
 import StatusTimeline from "../components/StatusTimeline";
 import FollowUpPanel from "../components/FollowUpPanel";
@@ -32,8 +32,8 @@ export default function Dashboard() {
   const [pageInfo, setPageInfo] = useState({ total: 0, pages: 1 });
   const [editing, setEditing] = useState<Editing>(null);
   const closeEditor = useCallback(() => setEditing(null), []);
-  useEscape(closeEditor);
   const [historyFor, setHistoryFor] = useState<Application | null>(null);
+  const closeHistory = useCallback(() => setHistoryFor(null), []);
   const [followUps, setFollowUps] = useState<FollowUps | null>(null);
   const [analytics, setAnalytics] = useState<AnalyticsData | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -215,15 +215,13 @@ export default function Dashboard() {
       </section>
 
       {editing && (
-        <div className="modal-backdrop" onClick={() => setEditing(null)} data-modal="edit">
-          <div className="card modal" role="dialog" aria-modal="true" aria-label="Application" onClick={(e) => e.stopPropagation()}>
-            <h2>{editing.mode === "edit" ? "Edit application" : "New application"}</h2>
-            <ApplicationForm initial={editing.mode === "edit" ? editing.app : undefined} onSave={save} onCancel={() => setEditing(null)} />
-          </div>
-        </div>
+        <Modal label="Application" onClose={closeEditor}>
+          <h2>{editing.mode === "edit" ? "Edit application" : "New application"}</h2>
+          <ApplicationForm initial={editing.mode === "edit" ? editing.app : undefined} onSave={save} onCancel={closeEditor} />
+        </Modal>
       )}
 
-      {historyFor && <StatusTimeline app={historyFor} onClose={() => setHistoryFor(null)} />}
+      {historyFor && <StatusTimeline app={historyFor} onClose={closeHistory} />}
 
       <footer className="muted small center">JobTrackr · <a href="https://github.com/abhishekbansal815/jobtrackr">source on GitHub</a></footer>
     </div>
