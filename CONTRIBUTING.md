@@ -23,10 +23,13 @@ npm run typecheck
 npm test                 # fast, no database needed (in-memory Postgres)
 TEST_DATABASE_URL=postgres://localhost/jobtrackr_test npm run test:pg
                          # real-Postgres integration tests; this WIPES that database
-cd ../frontend && npm run typecheck && npm run build
+cd ../frontend
+npm run typecheck
+npm test                 # component tests in jsdom
+npm run build
 ```
 
-CI runs all of the above on every push, the integration tests on PostgreSQL 16 and 18.
+CI runs all of the above on every push, the API integration tests on PostgreSQL 16 and 18.
 
 ## Making a change
 
@@ -37,6 +40,8 @@ CI runs all of the above on every push, the integration tests on PostgreSQL 16 a
   can't see or change the new data.
 - If behaviour depends on real Postgres (locking, rollback, dates), add a test under `backend/tests/pg/`:
   the in-memory database used by the other tests ignores `ROLLBACK` and row locks.
+- Web tests live next to the component, as `Thing.test.tsx`, and run in jsdom. jsdom does no layout, so
+  assert on roles, attributes and focus rather than on anything positional.
 - Keep commits small, with a message that says what changed and why.
 
 ## Reporting a problem
