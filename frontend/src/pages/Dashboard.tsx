@@ -7,6 +7,7 @@ import StatusBadge, { STATUS_LABEL } from "../components/StatusBadge";
 import StatusTimeline from "../components/StatusTimeline";
 import FollowUpPanel from "../components/FollowUpPanel";
 import PanelSkeleton from "../components/PanelSkeleton";
+import PanelError from "../components/PanelError";
 import ImportExport from "../components/ImportExport";
 import Analytics from "../components/Analytics";
 import JobMatch from "../components/JobMatch";
@@ -35,7 +36,7 @@ export default function Dashboard() {
   const closeEditor = useCallback(() => setEditing(null), []);
   const [historyFor, setHistoryFor] = useState<Application | null>(null);
   const closeHistory = useCallback(() => setHistoryFor(null), []);
-  // undefined = still loading (show a placeholder), null = unavailable (hide).
+  // undefined = still loading (placeholder), null = failed (error + retry).
   const [followUps, setFollowUps] = useState<FollowUps | null | undefined>(undefined);
   const [analytics, setAnalytics] = useState<AnalyticsData | null | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
@@ -50,6 +51,16 @@ export default function Dashboard() {
   // A narrower filter can leave you past the last page, so start again at the first.
   useEffect(() => { setPage(1); }, [filter, query]);
 
+  const loadFollowUps = useCallback(() => {
+    setFollowUps(undefined);
+    api.followUps(todayLocal()).then(setFollowUps).catch(() => setFollowUps(null));
+  }, []);
+
+  const loadAnalytics = useCallback(() => {
+    setAnalytics(undefined);
+    api.analytics(todayLocal()).then(setAnalytics).catch(() => setAnalytics(null));
+  }, []);
+
   const load = useCallback(async () => {
     // These two panels are extras: each is fetched on its own and its failure is
     // swallowed, so that during a deploy — when the static site is live but the
@@ -60,9 +71,8 @@ export default function Dashboard() {
     // depends on the list or the stats, so waiting on those bought nothing and
     // cost a whole extra round trip: the panels arrived a wave late, and on a
     // cold API that gap is long enough to read as a broken page.
-    const today = todayLocal();
-    api.followUps(today).then(setFollowUps).catch(() => setFollowUps(null));
-    api.analytics(today).then(setAnalytics).catch(() => setAnalytics(null));
+    loadFollowUps();
+    loadAnalytics();
 
     try {
       const [list, s] = await Promise.all([
@@ -78,7 +88,7 @@ export default function Dashboard() {
     } finally {
       setLoading(false);
     }
-  }, [filter, query, page]);
+  }, [filter, query, page, loadFollowUps, loadAnalytics]);
 
   useEffect(() => { void load(); }, [load]);
 
@@ -128,13 +138,13 @@ export default function Dashboard() {
         </section>
       )}
 
-      {followUps === undefined
-        ? <PanelSkeleton label="Needs a nudge" rows={3} />
-        : followUps && <FollowUpPanel data={followUps} onOpen={(a) => setEditing({ mode: "edit", app: a })} />}
+      {followUps === undefined ? <PanelSkeleton label="Needs a nudge" rows={3} />
+        : followUps === null ? <PanelError label="Needs a nudge" onRetry={loadFollowUps} />
+        : <FollowUpPanel data={followUps} onOpen={(a) => setEditing({ mode: "edit", app: a })} />}
 
-      {analytics === undefined
-        ? <PanelSkeleton label="How it is going" rows={4} />
-        : analytics && <Analytics data={analytics} />}
+      {analytics === undefined ? <PanelSkeleton label="How it is going" rows={4} />
+        : analytics === null ? <PanelError label="How it is going" onRetry={loadAnalytics} />
+        : <Analytics data={analytics} />}
 
       <JobMatch />
 

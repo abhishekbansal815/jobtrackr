@@ -146,3 +146,6 @@ th { font-size: .78rem; text-transform: uppercase; letter-spacing: .04em; color:
 .skeleton-bar:nth-child(4) { width: 90%; animation-delay: .45s; }
 @keyframes skeleton-pulse { 0%, 100% { opacity: .35; } 50% { opacity: .8; } }
 @media (prefers-reduced-motion: reduce) { .skeleton-bar { animation: none; opacity: .5; } }
+
+/* A panel whose data could not be loaded: say so, and offer a way to retry. */
+.panel-error p { margin: .5rem 0 .9rem; }
