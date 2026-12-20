@@ -159,3 +159,32 @@ describe("sessions", () => {
     expect(await count(user.id)).toBe(24); // a visitor's change survives until the daily rebuild
   });
 });
+
+describe("auth rate limiting", () => {
+  it("does not count checking an existing session against the password-guessing budget", async () => {
+    const { token } = (await request(app).post("/api/auth/demo")).body;
+    const auth = { Authorization: `Bearer ${token}` };
+    // Far more page loads than the 20-per-IP budget the login routes get.
+    for (let i = 0; i < 40; i++) {
+      expect((await request(app).get("/api/auth/me").set(auth)).status).toBe(200);
+    }
+  });
+
+  it("still slows down password guessing", async () => {
+    const attempt = () => request(app).post("/api/auth/login").send({ email: DEMO_EMAIL, password: "wrong-guess" });
+    let sawLimit = false;
+    for (let i = 0; i < 25 && !sawLimit; i++) {
+      const res = await attempt();
+      if (res.status === 429) sawLimit = true;
+      else expect(res.status).toBe(401);
+    }
+    expect(sawLimit).toBe(true);
+  });
+
+  it("keeps registering and logging in reachable while someone else is being throttled", async () => {
+    // The limiter is per IP, so this only checks the routes still work at all.
+    const res = await request(app).post("/api/auth/register")
+      .send({ name: "Fresh", email: "fresh@example.com", password: "secret123" });
+    expect(res.status).toBe(201);
+  });
+});
