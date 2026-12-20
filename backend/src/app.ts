@@ -1,7 +1,6 @@
 import cors from "cors";
 import express from "express";
 import helmet from "helmet";
-import rateLimit from "express-rate-limit";
 import { config } from "./config.js";
 import type { Db } from "./db.js";
 import { errorHandler } from "./http.js";
@@ -33,8 +32,6 @@ export function createApp(db: Db, opts: AppOptions = {}) {
     }
   });
 
-  // Slow down password guessing: 20 auth attempts per 15 minutes per IP.
-  app.use("/api/auth", rateLimit({ windowMs: 15 * 60_000, limit: 20, standardHeaders: "draft-8", legacyHeaders: false }));
   app.use("/api/auth", authRouter(db));
   app.use("/api/applications", applicationsRouter(db));
   app.use("/api/match", matchRouter(db, opts.extractor ?? groqExtractor({ apiKey: config.groqApiKey, model: config.groqModel, baseUrl: config.groqBaseUrl })));
