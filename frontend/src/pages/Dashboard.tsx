@@ -6,6 +6,7 @@ import Modal from "../components/Modal";
 import StatusBadge, { STATUS_LABEL } from "../components/StatusBadge";
 import StatusTimeline from "../components/StatusTimeline";
 import FollowUpPanel from "../components/FollowUpPanel";
+import PanelSkeleton from "../components/PanelSkeleton";
 import ImportExport from "../components/ImportExport";
 import Analytics from "../components/Analytics";
 import JobMatch from "../components/JobMatch";
@@ -34,8 +35,9 @@ export default function Dashboard() {
   const closeEditor = useCallback(() => setEditing(null), []);
   const [historyFor, setHistoryFor] = useState<Application | null>(null);
   const closeHistory = useCallback(() => setHistoryFor(null), []);
-  const [followUps, setFollowUps] = useState<FollowUps | null>(null);
-  const [analytics, setAnalytics] = useState<AnalyticsData | null>(null);
+  // undefined = still loading (show a placeholder), null = unavailable (hide).
+  const [followUps, setFollowUps] = useState<FollowUps | null | undefined>(undefined);
+  const [analytics, setAnalytics] = useState<AnalyticsData | null | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -49,6 +51,19 @@ export default function Dashboard() {
   useEffect(() => { setPage(1); }, [filter, query]);
 
   const load = useCallback(async () => {
+    // These two panels are extras: each is fetched on its own and its failure is
+    // swallowed, so that during a deploy — when the static site is live but the
+    // API is still a version behind and has no /follow-ups route — only the
+    // panel is hidden, not the whole dashboard.
+    //
+    // They start here, before the await below, rather than after it. Neither
+    // depends on the list or the stats, so waiting on those bought nothing and
+    // cost a whole extra round trip: the panels arrived a wave late, and on a
+    // cold API that gap is long enough to read as a broken page.
+    const today = todayLocal();
+    api.followUps(today).then(setFollowUps).catch(() => setFollowUps(null));
+    api.analytics(today).then(setAnalytics).catch(() => setAnalytics(null));
+
     try {
       const [list, s] = await Promise.all([
         api.list({ status: filter === "all" ? undefined : filter, q: query || undefined, page, limit: PAGE_SIZE }),
@@ -58,14 +73,6 @@ export default function Dashboard() {
       setPageInfo({ total: list.total, pages: list.pages });
       setStats(s);
       setError(null);
-
-      // The follow-ups panel is an extra, so it is fetched separately and its
-      // failure is swallowed. Bundling it into the Promise.all above meant that
-      // during a deploy — when the static site is live but the API is still a
-      // version behind and has no /follow-ups route — the whole dashboard
-      // failed to render instead of just hiding the panel.
-      api.followUps(todayLocal()).then(setFollowUps).catch(() => setFollowUps(null));
-      api.analytics(todayLocal()).then(setAnalytics).catch(() => setAnalytics(null));
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not load applications");
     } finally {
@@ -121,9 +128,13 @@ export default function Dashboard() {
         </section>
       )}
 
-      {followUps && <FollowUpPanel data={followUps} onOpen={(a) => setEditing({ mode: "edit", app: a })} />}
+      {followUps === undefined
+        ? <PanelSkeleton label="Needs a nudge" rows={3} />
+        : followUps && <FollowUpPanel data={followUps} onOpen={(a) => setEditing({ mode: "edit", app: a })} />}
 
-      {analytics && <Analytics data={analytics} />}
+      {analytics === undefined
+        ? <PanelSkeleton label="How it is going" rows={4} />
+        : analytics && <Analytics data={analytics} />}
 
       <JobMatch />
 
