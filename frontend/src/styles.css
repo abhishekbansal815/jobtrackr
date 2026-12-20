@@ -136,3 +136,13 @@ th { font-size: .78rem; text-transform: uppercase; letter-spacing: .04em; color:
 .demo-banner { background: var(--bg); border: 1px dashed var(--border); border-radius: 8px; padding: .5rem .8rem; font-size: .85rem; }
 
 .funnel-note { margin: .7rem 0 0; line-height: 1.4; }
+
+/* Placeholder panels, shown while a panel's data is still in flight. */
+.skeleton h2 { color: var(--muted); }
+.skeleton-bars { display: grid; gap: .6rem; margin-top: .9rem; }
+.skeleton-bar { height: .75rem; border-radius: 4px; background: var(--border); opacity: .7; animation: skeleton-pulse 1.4s ease-in-out infinite; }
+.skeleton-bar:nth-child(2) { width: 85%; animation-delay: .15s; }
+.skeleton-bar:nth-child(3) { width: 70%; animation-delay: .3s; }
+.skeleton-bar:nth-child(4) { width: 90%; animation-delay: .45s; }
+@keyframes skeleton-pulse { 0%, 100% { opacity: .35; } 50% { opacity: .8; } }
+@media (prefers-reduced-motion: reduce) { .skeleton-bar { animation: none; opacity: .5; } }
